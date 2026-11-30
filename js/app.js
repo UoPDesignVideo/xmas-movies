@@ -31,20 +31,20 @@ const reviewsOf = id => Object.values(S.data.reviews || {}).filter(r => r.filmId
 const avgStars = id => { const r = reviewsOf(id); return r.length ? r.reduce((a, x) => a + x.stars, 0) / r.length : 0; };
 const stars = (n, cls = '') => `<span class="stars ${cls}" role="img" aria-label="${Math.round(n * 10) / 10} out of 5 stars">${[1, 2, 3, 4, 5].map(i => `<span class="${i <= Math.round(n) ? 'on' : ''}">★</span>`).join('')}</span>`;
 const rulesPanel = () => `<details class="rules" ${S.rulesOpen ? 'open' : ''}>
-  <summary class="rules-toggle"><span class="rules-ico">ℹ︎</span><span><b>How it works</b><span class="rules-teaser"> · points, bonuses &amp; the £20 prizes</span></span>${icon('chevron')}</summary>
+  <summary class="rules-toggle"><span class="rules-ico">ℹ︎</span><span><b>How it works</b><span class="rules-teaser"> · points, bonuses &amp; prizes</span></span>${icon('chevron')}</summary>
   <div class="rules-track">
     <div class="rule"><span class="rule-ico">🎬</span><b>${POINTS.feature} points</b><span>for every film you watch (shorts ${POINTS.short})</span></div>
     <div class="rule"><span class="rule-ico">🎩</span><b>+${POINTS.classic} bonus</b><span>for old-time classics made before ${POINTS.classicBefore}</span></div>
     <div class="rule"><span class="rule-ico">👪</span><b>Double points</b><span>when all four of you watch together</span></div>
     <div class="rule"><span class="rule-ico">⭐</span><b>Review it</b><span>give every film you watch 1–5 stars</span></div>
-    <div class="rule rule--prize"><span class="rule-ico">🏆</span><b>Win £20!</b><span><strong>1st:</strong> £20 gift card, the Golden Remote and picks the Boxing Day film · <strong>2nd:</strong> £20 gift card</span></div>
+    <div class="rule rule--prize"><span class="rule-ico">🏆</span><b>Win £20!</b><span><strong>1st:</strong> £20 gift card, the Golden Remote and picks the Boxing Day film · <strong>2nd:</strong> £10 gift card</span></div>
   </div>
 </details>`;
 const rulesLine = () => `🎬 Film ${POINTS.feature} pts · 🎞️ Short ${POINTS.short} · 🎩 Before ${POINTS.classicBefore} +${POINTS.classic} bonus · 👪 All four together = double`;
 const PRIZE = 'the Golden Remote 🏆 and a £20 gift card 🎁';
 // Place by points (people on the same points share a place)
 const placeOf = (board, total) => total > 0 ? 1 + new Set(board.filter(r => r.total > total).map(r => r.total)).size : 0;
-const prizeBadge = place => place === 1 ? '<span class="prize-tag prize-tag--1">🥇 £20</span>' : place === 2 ? '<span class="prize-tag prize-tag--2">🥈 £20</span>' : '';
+const prizeBadge = place => place === 1 ? '<span class="prize-tag prize-tag--1">🥇 £20</span>' : place === 2 ? '<span class="prize-tag prize-tag--2">🥈 £10</span>' : '';
 
 // ───────── Where to watch ─────────
 const SERVICES = {
@@ -324,7 +324,7 @@ function scoresPage() {
       <div>
         <p class="kicker">The Golden Remote</p>
         <h1 class="h1">${top.length ? `${over ? 'Winner' : 'Winning'}: ${top.join(' & ')}` : 'Nobody yet!'}</h1>
-        <p class="muted"><b>1st</b> wins a £20 gift card 🎁, the Golden Remote 🏆 and picks the Boxing Day film. <b>2nd</b> wins a £20 gift card 🎁.</p>
+        <p class="muted"><b>1st</b> wins a £20 gift card 🎁, the Golden Remote 🏆 and picks the Boxing Day film. <b>2nd</b> wins a £10 gift card 🎁.</p>
       </div>
     </section>
 
