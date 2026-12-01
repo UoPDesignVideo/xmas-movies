@@ -10,7 +10,7 @@ export const PROFILES = [
 export const PROFILE_IDS = PROFILES.map(p => p.id);
 export const profileById = id => PROFILES.find(p => p.id === id);
 
-export const POINTS = { feature: 10, short: 3, classic: 5, classicBefore: 1970, together: 2 };
+export const POINTS = { feature: 10, short: 3, classic: 5, classicBefore: 1970, together: 2, pair: 1.5 };
 
 // ── Dates ──
 const pad = n => String(n).padStart(2, '0');
@@ -52,8 +52,11 @@ export function canSee(film, pid, settings) {
 export function pointsFor(film, viewers, settings) {
   const base = film.short ? POINTS.short : POINTS.feature;
   const classic = film.year < POINTS.classicBefore ? POINTS.classic : 0;
-  const together = viewers.length === PROFILES.length && !isGrownUp(film, settings);
-  return { pts: (base + classic) * (together ? POINTS.together : 1), base, classic, together };
+  const grown = isGrownUp(film, settings);
+  const together = viewers.length === PROFILES.length && !grown;
+  const pair = !together && viewers.length >= 2 && !grown; // two or three of you
+  const mult = together ? POINTS.together : pair ? POINTS.pair : 1;
+  return { pts: Math.round((base + classic) * mult), base, classic, together, pair };
 }
 
 export function sortedWatches(data) {

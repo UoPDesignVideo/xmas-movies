@@ -9,6 +9,7 @@ Tap **How it works** at the top of the Home or Scores screen to see the rules:
 - 🎬 **10 points** for every film you watch (shorts are 3).
 - 🎩 **+5 bonus** for old-time classics made before 1970.
 - 👪 **Double points** when all four of you watch together. A classic watched by all four is worth 30 points each.
+- 👫 **1½ × points** when two or three of you watch together (15 for a film, 23 for a classic, 5 for a short).
 - ⭐ **Reviews:** after a film, each person gives it 1–5 stars and can add a comment. Posters show the family's average, and there's a "Family's top rated" row.
 - 🏆 **Prizes:** on Christmas Day, **1st place** wins a £20 gift card and the Golden Remote, and picks the Boxing Day film. **2nd place** wins a £10 gift card. People on the same points share a place.
 - 📺 **Where to watch:** each film shows whether it's on **Netflix, Prime Video or Disney+** in the UK, and the Home screen has a row for each service. Tapping a service opens its search for that film. If a film isn't on any of them, you'll see an option to rent it on Amazon if that's available, plus a link to all the other options.

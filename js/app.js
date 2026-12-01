@@ -36,11 +36,12 @@ const rulesPanel = () => `<details class="rules" ${S.rulesOpen ? 'open' : ''}>
     <div class="rule"><span class="rule-ico">🎬</span><b>${POINTS.feature} points</b><span>for every film you watch (shorts ${POINTS.short})</span></div>
     <div class="rule"><span class="rule-ico">🎩</span><b>+${POINTS.classic} bonus</b><span>for old-time classics made before ${POINTS.classicBefore}</span></div>
     <div class="rule"><span class="rule-ico">👪</span><b>Double points</b><span>when all four of you watch together</span></div>
+    <div class="rule"><span class="rule-ico">👫</span><b>1½ × points</b><span>when two or three of you watch together</span></div>
     <div class="rule"><span class="rule-ico">⭐</span><b>Review it</b><span>give every film you watch 1–5 stars</span></div>
     <div class="rule rule--prize"><span class="rule-ico">🏆</span><b>Win £20!</b><span><strong>1st:</strong> £20 gift card, the Golden Remote and picks the Boxing Day film · <strong>2nd:</strong> £10 gift card</span></div>
   </div>
 </details>`;
-const rulesLine = () => `🎬 Film ${POINTS.feature} pts · 🎞️ Short ${POINTS.short} · 🎩 Before ${POINTS.classicBefore} +${POINTS.classic} bonus · 👪 All four together = double`;
+const rulesLine = () => `🎬 Film ${POINTS.feature} pts · 🎞️ Short ${POINTS.short} · 🎩 Before ${POINTS.classicBefore} +${POINTS.classic} bonus · 👪 All four together = double · 👫 Two or three = 1½ ×`;
 const PRIZE = 'the Golden Remote 🏆 and a £20 gift card 🎁';
 // Place by points (people on the same points share a place)
 const placeOf = (board, total) => total > 0 ? 1 + new Set(board.filter(r => r.total > total).map(r => r.total)).size : 0;
@@ -58,12 +59,12 @@ function whereToWatch(f) {
   const on = servicesFor(f);
   return `<section class="where" id="where">
     <p class="label">Where to watch</p>
+    <a class="svc svc--plex svc--plex-top" href="https://app.plex.tv/" target="_blank" rel="noopener">${icon('play')}<span>Watch on Plex</span></a>
     ${on.length ? `<div class="svc-row">${on.map(k => `<a class="svc svc--${k}" href="${SERVICES[k].url(f.title)}" target="_blank" rel="noopener">${icon('play')}<span><small>Included with</small>${SERVICES[k].name}</span></a>`).join('')}</div>`
       : `<p class="muted small where-none">Not on Netflix, Prime Video or Disney+ at the moment.</p>`}
     <div class="svc-row svc-row--more">
       ${!on.includes('prime') && w.rent ? `<a class="svc svc--rent" href="${SERVICES.prime.url(f.title)}" target="_blank" rel="noopener">${icon('play')}<span><small>Rent or buy on</small>Amazon</span></a>` : ''}
       ${w.id ? `<a class="svc svc--more" href="https://www.themoviedb.org/movie/${w.id}/watch?locale=GB" target="_blank" rel="noopener">${icon('search')}<span><small>See</small>All options</span></a>` : ''}
-      <a class="svc svc--more" href="https://app.plex.tv/" target="_blank" rel="noopener">${icon('play')}<span><small>Go to</small>Plex</span></a>
     </div>
   </section>`;
 }
@@ -399,9 +400,9 @@ function scoresPage() {
     <h2 class="row-title" style="margin-top:32px">Watch history</h2>
     ${history.length ? `<ul class="history">${history.map(w => {
       const f = LIBRARY.get(w.filmId);
-      const { together } = pointsFor(f, w.viewers, S.settings);
+      const { together, pair } = pointsFor(f, w.viewers, S.settings);
       return `<li>${poster(f, 'poster--mini')}
-        <span class="h-main"><strong>${esc(f.title)}</strong><span class="muted small">${prettyDate(w.date)}${together ? ' · 👪 double points' : ''}</span></span>
+        <span class="h-main"><strong>${esc(f.title)}</strong><span class="muted small">${prettyDate(w.date)}${together ? ' · 👪 double points' : pair ? ' · 👫 1½ × points' : ''}</span></span>
         <span class="av-row">${w.viewers.map(v => av(v, 'av--xs')).join('')}</span>
         ${isParent() ? `<button class="icon-btn" data-act="del" data-id="${w.id}" aria-label="Delete">${icon('trash')}</button>` : ''}</li>`;
     }).join('')}</ul>` : `<p class="empty">Nothing watched yet. Pick a film from Home!</p>`}
@@ -420,20 +421,20 @@ function filmSheet(filmId) {
   let myText = S.data.reviews?.[key]?.text || '';
   const s = openSheet('', { label: f.title, wide: true });
   const draw = () => {
-    const { pts, base, classic, together } = pointsFor(f, [...sel], S.settings);
+    const { pts, base, classic, together, pair } = pointsFor(f, [...sel], S.settings);
     const who = watchedBy(filmId);
     const iWatched = who.includes(S.profile);
     const reviews = reviewsOf(filmId);
     const others = reviews.filter(r => r.person !== S.profile);
-    const sum = `${base}${classic ? ` + ${classic} classic bonus` : ''}${together ? ' × 2 all four together' : ''}`;
+    const sum = `${base}${classic ? ` + ${classic} classic bonus` : ''}${together ? ' × 2 all four together' : pair ? ' × 1½ watching together' : ''}`;
 
     const logBlock = `
       <p class="label">${iWatched ? 'Watched it again?' : 'Who watched it?'}</p>
       <div class="who-toggles">${PROFILES.map(p => `
         <button class="who-toggle" data-v="${p.id}" aria-pressed="${sel.has(p.id)}" ${allowed.includes(p.id) ? '' : 'disabled'} style="--c:${p.color}">
           <span class="av av--sq av--md" style="--c:${p.color}">${p.emoji}</span><span>${p.id}</span><span class="tick">${icon('check')}</span></button>`).join('')}</div>
-      <div class="bonus ${together ? 'is-family' : ''}">${sel.size ? `${together ? '👪 ' : ''}<b>${pts} points each</b><span class="bonus-sum">${sum !== String(pts) ? sum : ''}</span>` : 'Tick who watched it'}</div>
-      ${!together && !grown && sel.size ? `<p class="hint-line">Tick all four for double points!</p>` : ''}
+      <div class="bonus ${together ? 'is-family' : ''}">${sel.size ? `${together ? '👪 ' : pair ? '👫 ' : ''}<b>${pts} points each</b><span class="bonus-sum">${sum !== String(pts) ? sum : ''}</span>` : 'Tick who watched it'}</div>
+      ${!together && !grown && sel.size ? `<p class="hint-line">${pair ? 'Tick all four for double points!' : 'Watch with someone for 1½ × points, or all four for double!'}</p>` : ''}
       <button class="btn ${iWatched ? 'btn--ghost' : 'btn--accent'} btn--block" id="save" ${sel.size ? '' : 'disabled'}>${iWatched ? 'Log another watch' : 'Save'}</button>`;
 
     const reviewBlock = iWatched ? `
@@ -480,11 +481,11 @@ function filmSheet(filmId) {
     if (e.target.closest('#save')) {
       const viewers = PROFILE_IDS.filter(p => sel.has(p));
       const firstTime = !watchedBy(filmId).includes(S.profile);
-      const { pts, together } = pointsFor(f, viewers, S.settings);
+      const { pts, together, pair } = pointsFor(f, viewers, S.settings);
       await store.put('watches', `w${Date.now().toString(36)}`, { filmId, viewers, date: todayStr(), createdBy: S.profile, createdAt: Date.now() });
       s.close();
       if (together) confetti();
-      toast(together ? `👪 Watched together! +${pts} points each` : `+${pts} points 🎉`);
+      toast(together ? `👪 Watched together! +${pts} points each` : pair ? `👫 Watched together! +${pts} points each` : `+${pts} points 🎉`);
       // Straight on to the review
       if (firstTime && viewers.includes(S.profile)) setTimeout(() => filmSheet(filmId), 450);
     }
