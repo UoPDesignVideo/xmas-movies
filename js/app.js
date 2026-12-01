@@ -24,6 +24,8 @@ const vis = f => !!f && canSee(f, S.profile, S.settings);
 const visibleFilms = () => [...LIBRARY.values()].filter(vis);
 const av = (pid, size = '') => { const p = profileById(pid); return `<span class="av ${size}" style="--c:${p.color}" role="img" aria-label="${p.id}">${p.emoji}</span>`; };
 const watchesOf = id => sortedWatches(S.data).filter(w => w.filmId === id);
+const isMissing = id => !!S.settings.missing?.[id];
+const missingFilms = () => Object.entries(S.settings.missing || {}).filter(([id, v]) => v && vis(LIBRARY.get(id))).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).map(([id]) => LIBRARY.get(id));
 const watchedBy = id => [...new Set(watchesOf(id).flatMap(w => w.viewers))];
 const isWatched = id => watchesOf(id).length > 0;
 const typeNames = f => f.types.map(t => TYPES[t]).join(' · ');
@@ -100,7 +102,7 @@ function tile(f) {
   return `<button class="tile" data-act="film" data-id="${f.id}" aria-label="${esc(f.title)} (${f.year})${who.length ? ', watched' : ''}">
     ${poster(f)}
     ${who.length ? `<span class="tile-seen">${icon('check')}</span><span class="tile-who">${who.map(v => av(v, 'av--xs')).join('')}</span>` : ''}
-    <span class="tile-tags">${isParent() && isGrownUp(f, S.settings) ? '<span class="tile-flag">18</span>' : ''}${f.year < POINTS.classicBefore && !f.short ? `<span class="tile-classic">+${POINTS.classic}</span>` : ''}${reviewsOf(f.id).length ? `<span class="tile-rating">★ ${(Math.round(avgStars(f.id) * 10) / 10).toFixed(1)}</span>` : ''}</span>
+    <span class="tile-tags">${isMissing(f.id) ? '<span class="tile-missing">Can’t find</span>' : ''}${isParent() && isGrownUp(f, S.settings) ? '<span class="tile-flag">18</span>' : ''}${f.year < POINTS.classicBefore && !f.short ? `<span class="tile-classic">+${POINTS.classic}</span>` : ''}${reviewsOf(f.id).length ? `<span class="tile-rating">★ ${(Math.round(avgStars(f.id) * 10) / 10).toFixed(1)}</span>` : ''}</span>
   </button>`;
 }
 function row(title, films, { id = '', sub = '' } = {}) {
@@ -325,6 +327,8 @@ function homePage() {
     </div>
   </section>
 
+  ${row('⚑ Can’t find these', missingFilms(), { sub: 'Flagged by the family. Open one and untick when it’s sorted.' })}
+
   <section class="row row--scores">
     <div class="row-head"><h2 class="row-title">The race for £20 & the Golden Remote</h2><a class="row-link" href="#/scores">See all ${icon('chevron')}</a></div>
     <div class="row-track">
@@ -462,6 +466,7 @@ function filmSheet(filmId) {
         <ul class="reviews">${(iWatched ? others : reviews).map(r => `<li>${av(r.person, 'av--sq av--md')}
           <div><p class="rv-head"><b>${r.person}</b> ${stars(r.stars, 'stars--sm')}</p>${r.text ? `<p class="rv-text">${esc(r.text)}</p>` : ''}</div></li>`).join('')}</ul>` : ''}
       ${iWatched ? logBlock : ''}
+      <label class="switch-row"><span><strong>Can’t find this film</strong><span class="muted small">${isMissing(filmId) ? `Flagged by ${esc(S.settings.missing[filmId].by || 'someone')}. Untick when it’s sorted.` : 'Flags it at the top of Home'}</span></span><input type="checkbox" class="switch" id="missing" ${isMissing(filmId) ? 'checked' : ''}></label>
       ${isParent() ? `<label class="switch-row"><span><strong>Grown-up film</strong><span class="muted small">Hidden from Rosie and Meredith</span></span><input type="checkbox" class="switch" id="grown" ${grown ? 'checked' : ''}></label>` : ''}
     `);
     const ta = $('#rtext', s.el);
@@ -491,6 +496,12 @@ function filmSheet(filmId) {
     }
   });
   s.el.addEventListener('change', async e => {
+    if (e.target.id === 'missing') {
+      const on = e.target.checked;
+      await store.updateSettings({ missing: { [filmId]: on ? { by: S.profile, at: Date.now() } : null } });
+      toast(on ? '⚑ Flagged as can’t find' : 'Unflagged');
+      return;
+    }
     if (e.target.id === 'grown') {
       await store.updateSettings({ grownUp: { [filmId]: e.target.checked } });
       s.close();

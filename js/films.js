@@ -13,6 +13,9 @@ export const TYPES = {
 };
 
 const RAW = [
+  // 1920s
+  ['Big Business', 1929, 'CM', 'SB', 'Laurel & Hardy'],
+
   // 1930s–1940s
   ['The Thin Man', 1934, 'CMX', 'B'],
   ['Babes in Toyland', 1934, 'CFM', 'BU'],
@@ -49,6 +52,8 @@ const RAW = [
   ['All Mine to Give', 1957, 'C', ''],
   ['Bell, Book and Candle', 1958, 'CRX', ''],
   ['Santa Claus', 1959, 'CFX', ''],
+  ["Pluto's Christmas Tree", 1952, 'AM', 'S'],
+  ['From All of Us, To All of You', 1958, 'AF', 'S'],
 
   // 1960s
   ['The Apartment', 1960, 'CMR', 'B'],
@@ -57,6 +62,13 @@ const RAW = [
   ['Santa Claus Conquers the Martians', 1964, 'FMX', ''],
   ['Fitzwilly', 1967, 'CM', ''],
   ['The Lion in Winter', 1968, 'CX', ''],
+  ["Mister Magoo's Christmas Carol", 1962, 'AF', 'SU'],
+  ['Rudolph the Red-Nosed Reindeer', 1964, 'AF', 'SU'],
+  ['A Charlie Brown Christmas', 1965, 'AF', 'S'],
+  ['Father Frost', 1965, 'CF', '', 'Morozko'],
+  ['How the Grinch Stole Christmas!', 1966, 'AF', 'S'],
+  ['The Little Drummer Boy', 1968, 'AF', 'S'],
+  ['Frosty the Snowman', 1969, 'AF', 'S'],
 
   // 1970s
   ['Scrooge', 1970, 'CF', 'U', 'musical'],
