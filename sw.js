@@ -1,5 +1,5 @@
 // Offline support: app files are cached; fonts and the Firebase SDK are cached as they load.
-const VERSION = 'scoreboard-v17';
+const VERSION = 'scoreboard-v18';
 const APP = [
   './', 'index.html', 'css/styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/logic.js', 'js/films.js', 'js/posters.js', 'js/watch.js', 'js/store.js', 'js/ui.js', 'js/config.js',
