@@ -578,3 +578,5 @@ button.award { cursor: pointer; }
 .reveal-awards b { color: var(--gold); }
 @media (prefers-reduced-motion: reduce) { .reveal, .reveal.done .reveal-art { transition: none; animation: none; } }
 .hero-actions [data-act="sofa"] { grid-column: 1 / -1; }
+.sofa-note { display: flex; align-items: center; gap: 6px; margin: -4px 0 10px; }
+.sofa-note .ico { width: 16px; height: 16px; }

@@ -230,7 +230,11 @@ function sofaSheet() {
       return;
     }
     const op = e.target.closest('[data-open]');
-    if (op) { s.close(); setTimeout(() => filmSheet(op.dataset.open), 250); }
+    if (op) {
+      // Remember who's on the sofa so they're already ticked when you log the film (for 12 hours)
+      setPref('sofa', { filmId: op.dataset.open, viewers: [...sel], at: Date.now() });
+      s.close(); setTimeout(() => filmSheet(op.dataset.open), 250);
+    }
   });
   draw();
 }
@@ -550,7 +554,9 @@ function filmSheet(filmId) {
   if (!vis(f)) return;
   const grown = isGrownUp(f, S.settings);
   const allowed = grown ? ['Dad', 'Mum'] : PROFILE_IDS;
-  const sel = new Set(allowed.includes(S.profile) ? [S.profile] : []); // starts with just you
+  const sofa = pref('sofa', null);
+  const fromSofa = sofa?.filmId === filmId && Date.now() - (sofa.at || 0) < 12 * 3600 * 1000 ? sofa.viewers.filter(p => allowed.includes(p)) : null;
+  const sel = new Set(fromSofa?.length ? fromSofa : allowed.includes(S.profile) ? [S.profile] : []); // the sofa crowd, or just you
   const key = `${filmId}__${S.profile}`;
   let myStars = S.data.reviews?.[key]?.stars || 0;
   let myText = S.data.reviews?.[key]?.text || '';
@@ -565,6 +571,7 @@ function filmSheet(filmId) {
 
     const logBlock = `
       <p class="label">${iWatched ? 'Watched it again?' : 'Who watched it?'}</p>
+      ${fromSofa?.length && !iWatched ? `<p class="muted small sofa-note">${icon('users')} Ticked from Who’s on the sofa. Change it if someone wandered off.</p>` : ''}
       <div class="who-toggles">${PROFILES.map(p => `
         <button class="who-toggle" data-v="${p.id}" aria-pressed="${sel.has(p.id)}" ${allowed.includes(p.id) ? '' : 'disabled'} style="--c:${p.color}">
           <span class="av av--sq av--md" style="--c:${p.color}">${p.emoji}</span><span>${p.id}</span><span class="tick">${icon('check')}</span></button>`).join('')}</div>
@@ -618,6 +625,7 @@ function filmSheet(filmId) {
       const viewers = PROFILE_IDS.filter(p => sel.has(p));
       const firstTime = !watchedBy(filmId).includes(S.profile);
       const { pts, together, pair } = pointsFor(f, viewers, S.settings);
+      if (pref('sofa', null)?.filmId === filmId) setPref('sofa', null);
       const wid = `w${Date.now().toString(36)}`;
       await store.put('watches', wid, { filmId, viewers, date: todayStr(), createdBy: S.profile, createdAt: Date.now() });
       s.close();
