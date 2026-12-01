@@ -2,6 +2,7 @@
 import { firebaseConfig } from './config.js';
 
 export const COLS = ['watches', 'reviews'];
+const isPreview = ['localhost', '127.0.0.1'].includes(location.hostname) || location.hostname.endsWith('.local') || /^192\.168\./.test(location.hostname);
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2';
 const emptyData = () => ({ settings: {}, ...Object.fromEntries(COLS.map(c => [c, {}])) });
 
@@ -65,7 +66,10 @@ class FirebaseStore {
     this.code = code;
     return true;
   }
-  familyRef() { return this.fs.doc(this.db, 'families', this.code); }
+  // Fresh start (1 Dec 2026): scoreboards live under new ids, so all old scores are left behind.
+  // Testing on this computer (localhost) uses its own separate scoreboards.
+  get docId() { return (isPreview ? 'preview-' : 'v2-') + this.code; }
+  familyRef() { return this.fs.doc(this.db, 'families', this.docId); }
   async exists() {
     const snap = await this.fs.getDoc(this.familyRef());
     return snap.exists();
@@ -82,7 +86,7 @@ class FirebaseStore {
         this.emit();
       }));
       for (const col of COLS) {
-        this.unsubs.push(fs.onSnapshot(fs.collection(this.db, 'families', this.code, col), snap => {
+        this.unsubs.push(fs.onSnapshot(fs.collection(this.db, 'families', this.docId, col), snap => {
           const c = {};
           snap.forEach(d => { c[d.id] = d.data(); });
           this.data = { ...this.data, [col]: c };
@@ -94,7 +98,7 @@ class FirebaseStore {
     return () => this.listeners.delete(cb);
   }
   emit() { for (const l of this.listeners) l(this.data); }
-  ref(col, id) { return this.fs.doc(this.db, 'families', this.code, col, id); }
+  ref(col, id) { return this.fs.doc(this.db, 'families', this.docId, col, id); }
   async put(col, id, doc) { await this.fs.setDoc(this.ref(col, id), doc); }
   async del(col, id) { await this.fs.deleteDoc(this.ref(col, id)); }
   async updateSettings(patch) { await this.fs.setDoc(this.familyRef(), { settings: patch }, { merge: true }); }

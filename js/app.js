@@ -40,7 +40,7 @@ const rulesPanel = () => `<details class="rules" ${S.rulesOpen ? 'open' : ''}>
     <div class="rule"><span class="rule-ico">🎩</span><b>+${POINTS.classic} bonus</b><span>for old-time classics made before ${POINTS.classicBefore}</span></div>
     <div class="rule"><span class="rule-ico">👪</span><b>Double points</b><span>when all four of you watch together</span></div>
     <div class="rule"><span class="rule-ico">👫</span><b>1½ × points</b><span>when two or three of you watch together</span></div>
-    <div class="rule"><span class="rule-ico">⭐</span><b>Review it</b><span>give every film you watch 1–5 stars</span></div>
+    <div class="rule"><span class="rule-ico">⭐</span><b>Rate it</b><span>give every film you watch 1–5 stars · each film counts once per person</span></div>
     <div class="rule rule--prize"><span class="rule-ico">🏆</span><b>Win £20!</b><span><strong>1st:</strong> £20 gift card, the Golden Remote and picks the Boxing Day film · <strong>2nd:</strong> £10 gift card</span></div>
   </div>
 </details>`;
@@ -109,7 +109,7 @@ function tile(f) {
   return `<button class="tile" data-act="film" data-id="${f.id}" aria-label="${esc(f.title)} (${f.year})${who.length ? ', watched' : ''}">
     ${poster(f)}
     ${who.length ? `<span class="tile-seen">${icon('check')}</span><span class="tile-who">${who.map(v => av(v, 'av--xs')).join('')}</span>` : ''}
-    <span class="tile-tags">${isMissing(f.id) ? '<span class="tile-missing">Can’t find</span>' : ''}${isParent() && isGrownUp(f, S.settings) ? '<span class="tile-flag">18</span>' : ''}${f.year < POINTS.classicBefore && !f.short ? `<span class="tile-classic">+${POINTS.classic}</span>` : ''}${reviewsOf(f.id).length ? `<span class="tile-rating">★ ${(Math.round(avgStars(f.id) * 10) / 10).toFixed(1)}</span>` : ''}</span>
+    <span class="tile-tags">${sofaNow()?.filmId === f.id ? '<span class="tile-watching">📺 Watching</span>' : ''}${isMissing(f.id) ? '<span class="tile-missing">Can’t find</span>' : ''}${isParent() && isGrownUp(f, S.settings) ? '<span class="tile-flag">18</span>' : ''}${f.year < POINTS.classicBefore && !f.short ? `<span class="tile-classic">+${POINTS.classic}</span>` : ''}${reviewsOf(f.id).length ? `<span class="tile-rating">★ ${(Math.round(avgStars(f.id) * 10) / 10).toFixed(1)}</span>` : ''}</span>
   </button>`;
 }
 function row(title, films, { id = '', sub = '' } = {}) {
@@ -121,60 +121,10 @@ function row(title, films, { id = '', sub = '' } = {}) {
   </section>`;
 }
 
-// ───────── Top of the bill + awards ─────────
+// ───────── Family ratings ─────────
 const one = n => (Math.round(n * 10) / 10).toFixed(1);
 const rated = () => visibleFilms().map(f => ({ f, a: avgStars(f.id), c: reviewsOf(f.id).length }))
   .filter(x => x.c).sort((a, b) => b.a - a.a || b.c - a.c);
-function marquee() {
-  const R = rated(), t = R[0];
-  const head = `<div class="row-head"><h2 class="row-title">Top of the bill</h2><span class="row-sub">The family’s highest rated</span></div>`;
-  if (!t) return `<section class="row tob">${head}<div class="tob-card tob-card--empty"><p class="tob-empty"><span class="pill">Coming soon</span><span>Review a film after you watch it and the family’s favourite lands here.</span></p></div></section>`;
-  const img = POSTERS[t.f.id];
-  return `<section class="row tob">${head}
-    <div class="tob-card" style="--h:${hash(t.f.title + t.f.year) % 360}">
-      ${img ? `<img class="tob-bgimg" src="https://image.tmdb.org/t/p/w342${img}" alt="" aria-hidden="true" onerror="this.remove()">` : ''}
-      <button class="tob-main" data-act="film" data-id="${t.f.id}">
-        ${poster(t.f, 'poster--sheet')}
-        <span class="tob-copy">
-          <span class="pill">#1 in the family</span>
-          <span class="tob-title">${esc(t.f.title)}</span>
-          <span class="tob-score"><b>${one(t.a)}</b>${stars(t.a)}<span class="muted">${t.c} review${t.c > 1 ? 's' : ''}</span></span>
-          <span class="tob-meta">${t.f.year} · ${t.f.short ? 'Short' : typeNames(t.f)}</span>
-        </span>
-      </button>
-      ${R.length > 1 ? `<ol class="tob-list">${R.slice(1, 4).map((r, i) => `<li><button data-act="film" data-id="${r.f.id}">
-        <span class="tob-n" aria-hidden="true">${i + 2}</span>
-        <span><span class="tob-t">${esc(r.f.title)}</span><span class="tob-s">${stars(r.a, 'stars--sm')} ${one(r.a)}</span></span></button></li>`).join('')}</ol>` : ''}
-    </div></section>`;
-}
-function awardList() {
-  const revs = Object.values(S.data.reviews || {}).filter(r => vis(LIBRARY.get(r.filmId)) && PROFILE_IDS.includes(r.person));
-  const A = [];
-  const P = PROFILE_IDS.map(id => { const v = revs.filter(r => r.person === id).map(r => r.stars); return { id, n: v.length, m: v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0 }; }).filter(x => x.n);
-  if (P.length >= 2) {
-    const s = [...P].sort((a, b) => a.m - b.m), lo = s[0], hi = s[s.length - 1];
-    if (hi.m > lo.m) {
-      A.push({ ico: '🧐', label: 'Harshest critic', who: lo.id, text: `gives ${one(lo.m)}★ on average` });
-      A.push({ ico: '🧸', label: 'Soft touch', who: hi.id, text: `gives ${one(hi.m)}★ on average` });
-    }
-  }
-  const D = visibleFilms().map(f => { const v = reviewsOf(f.id).filter(r => PROFILE_IDS.includes(r.person)).sort((a, b) => a.stars - b.stars); return v.length < 2 ? null : { f, lo: v[0], hi: v[v.length - 1], gap: v[v.length - 1].stars - v[0].stars }; })
-    .filter(Boolean).sort((a, b) => b.gap - a.gap);
-  if (D.length && D[0].gap > 0) A.push({ ico: '⚔️', label: 'Most divisive', film: D[0].f, text: `${D[0].hi.person} ${D[0].hi.stars}★, ${D[0].lo.person} ${D[0].lo.stars}★` });
-  const R = rated();
-  if (R.length >= 3) { const b = R[R.length - 1]; A.push({ ico: '🪨', label: 'Lump of coal', film: b.f, text: `bottom of the pile on ${one(b.a)}★` }); }
-  return A;
-}
-function awardsBlock() {
-  const A = awardList();
-  return `<h2 class="row-title" style="margin-top:32px">Awards</h2>
-    ${A.length ? `<div class="awards">${A.map(a => `<${a.film ? `button data-act="film" data-id="${a.film.id}"` : 'div'} class="award">
-      <span class="award-ico" aria-hidden="true">${a.ico}</span><span class="kicker">${a.label}</span>
-      <span class="award-who">${a.who ? `${av(a.who, 'av--xs')} ${a.who}` : esc(a.film.title)}</span>
-      <span class="award-text">${esc(a.text)}</span></${a.film ? 'button' : 'div'}>`).join('')}</div>`
-    : `<p class="empty">Awards appear once two of you have reviewed a few films: harshest critic, soft touch, most divisive and the lump of coal.</p>`}`;
-}
-
 // ───────── Search filters ─────────
 const FILTERS = [['unseen', 'Not seen yet'], ['ours', 'On Netflix, Prime or Disney+'], ['quick', 'Under 90 min'], ['kids', 'U & PG only']];
 const TYPE_FILTERS = [['A', 'Animated'], ['F', 'Family'], ['C', 'Classic'], ['M', 'Comedy'], ['R', 'Romance'], ['S', 'Shorts']];
@@ -185,58 +135,48 @@ function filterChips() {
 }
 function updateSearch() { $('#filters').innerHTML = filterChips(); $('#results').innerHTML = searchResults(); }
 
-// ───────── Who's on the sofa? ─────────
-function sofaSheet() {
-  const sel = new Set([S.profile]);
-  const opt = { quick: false, ours: false };
-  let pick = null;
-  const s = openSheet('', { label: 'Who’s on the sofa?' });
-  const pool = () => {
-    const kids = [...sel].some(p => !profileById(p).parent);
-    return [...LIBRARY.values()].filter(f => !(kids && isGrownUp(f, S.settings)) && !isMissing(f.id)
-      && !watchedBy(f.id).some(v => sel.has(v))
-      && (!opt.quick || (runOf(f) && runOf(f) <= 90)) && (!opt.ours || servicesFor(f).length));
-  };
-  const draw = () => {
-    const n = sel.size ? pool().length : 0;
-    s.set(`<h2 class="sheet-title">Who’s on the sofa?</h2>
-      <p class="label">Who’s watching</p>
-      <div class="who-toggles">${PROFILES.map(p => `
-        <button class="who-toggle" data-v="${p.id}" aria-pressed="${sel.has(p.id)}" style="--c:${p.color}">
-          <span class="av av--sq av--md" style="--c:${p.color}">${p.emoji}</span><span>${p.id}</span><span class="tick">${icon('check')}</span></button>`).join('')}</div>
-      <div class="filters filters--sheet">
-        <button class="fchip" data-o="quick" aria-pressed="${opt.quick}">Under 90 min</button>
-        <button class="fchip" data-o="ours" aria-pressed="${opt.ours}">On Netflix, Prime or Disney+</button>
-      </div>
-      <p class="muted small">${sel.size ? `${n} film${n === 1 ? '' : 's'} none of you have seen${[...sel].some(p => !profileById(p).parent) ? ', no grown-up films' : ''}` : 'Tick who’s watching'}</p>
-      ${pick ? `<div class="sofa-pick" style="--h:${hash(pick.title + pick.year) % 360}">
-        ${poster(pick, 'poster--sheet')}
-        <div class="fs-info">
-          <p class="kicker">Tonight you’re watching</p>
-          <h3 class="sheet-title">${esc(pick.title)}</h3>
-          <p class="hero-meta"><span>${pick.year}</span>${certBadge(pick)}${runTag(pick)}${serviceChips(pick)}</p>
-          <button class="btn btn--white" data-open="${pick.id}">${icon('play')} Open film</button>
-        </div></div>` : ''}
-      <button class="btn btn--accent btn--block" id="sofaGo" ${n ? '' : 'disabled'}>${icon('shuffle')} ${pick ? 'Pick again' : 'Pick a film'}</button>`);
-  };
-  s.el.addEventListener('click', e => {
-    const v = e.target.closest('[data-v]');
-    if (v) { sel.has(v.dataset.v) ? sel.delete(v.dataset.v) : sel.add(v.dataset.v); pick = null; haptic(); draw(); return; }
-    const o = e.target.closest('[data-o]');
-    if (o) { opt[o.dataset.o] = !opt[o.dataset.o]; pick = null; draw(); return; }
-    if (e.target.closest('#sofaGo')) {
-      const p = pool().filter(f => f !== pick);
-      if (p.length) { pick = p[Math.floor(Math.random() * p.length)]; haptic(); draw(); }
-      return;
-    }
-    const op = e.target.closest('[data-open]');
-    if (op) {
-      // Remember who's on the sofa so they're already ticked when you log the film (for 12 hours)
-      setPref('sofa', { filmId: op.dataset.open, viewers: [...sel], at: Date.now() });
-      s.close(); setTimeout(() => filmSheet(op.dataset.open), 250);
-    }
-  });
-  draw();
+// ───────── On the sofa now (shared between phones) ─────────
+const SOFA_HOURS = 6;
+function sofaNow() {
+  const so = S.settings.sofa;
+  return so?.filmId && LIBRARY.get(so.filmId) && Date.now() - (so.at || 0) < SOFA_HOURS * 3600 * 1000 ? so : null;
+}
+const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+// Films this person has watched but not rated yet (newest first)
+function awaitingReview(pid) {
+  const seen = new Set();
+  return sortedWatches(S.data).reverse()
+    .filter(w => w.viewers?.includes(pid) && !S.data.reviews?.[`${w.filmId}__${pid}`] && !seen.has(w.filmId) && seen.add(w.filmId))
+    .map(w => LIBRARY.get(w.filmId)).filter(vis);
+}
+// What a person is "currently watching": on the sofa now, or finished but not rated yet
+function currentlyWatching(pid) {
+  const so = sofaNow();
+  if (so?.viewers.includes(pid) && vis(LIBRARY.get(so.filmId))) return { f: LIBRARY.get(so.filmId), live: true };
+  const f = awaitingReview(pid)[0];
+  return f ? { f, live: false } : null;
+}
+function sofaBanner() {
+  const so = sofaNow();
+  const mine = currentlyWatching(S.profile);
+  const card = (f, kicker, who, btn, act = 'film') => `<button class="sofa-banner" data-act="${act}" data-id="${f.id}" style="--h:${hash(f.title + f.year) % 360}">
+    <span class="sofa-banner-poster">${poster(f)}</span>
+    <span class="sofa-banner-text"><span class="kicker">${kicker}</span>
+      <b>${esc(f.title)}</b>
+      ${who ? `<span class="sofa-banner-who">${who}</span>` : ''}</span>
+    <span class="btn btn--white sofa-banner-btn">${btn}</span>
+  </button>`;
+  let out = '';
+  if (mine?.live) {
+    out += card(mine.f, `📺 You’re watching · since ${clock(so.at)}`, so.viewers.map(p => av(p, 'av--sq')).join(''), 'Finished? Add points');
+  } else if (mine) {
+    const more = awaitingReview(S.profile).length - 1;
+    out += card(mine.f, `📺 You watched this${more > 0 ? ` · ${more} more to rate` : ''}`, '<span class="muted small">How was it? Give it some stars to clear this.</span>', '★ Rate it');
+  }
+  if (so && !so.viewers.includes(S.profile) && !watchedBy(so.filmId).includes(S.profile) && vis(LIBRARY.get(so.filmId))) {
+    out += card(LIBRARY.get(so.filmId), `🛋️ On the sofa now · since ${clock(so.at)}`, so.viewers.map(p => av(p, 'av--sq')).join(''), 'I’m watching too', 'joinSofa');
+  }
+  return out;
 }
 
 // ───────── Christmas Day reveal ─────────
@@ -256,7 +196,6 @@ function revealScreen() {
   const first = board.filter(r => placeOf(board, r.total) === 1).map(r => r.id);
   const second = board.filter(r => placeOf(board, r.total) === 2).map(r => r.id);
   const fav = rated()[0];
-  const awards = awardList();
   const el = document.createElement('div');
   el.className = 'reveal';
   el.setAttribute('role', 'dialog');
@@ -272,7 +211,6 @@ function revealScreen() {
         <span>🥇 ${board.find(r => r.id === first[0])?.total || 0} points · £20 gift card, the Golden Remote and picks the Boxing Day film</span></div>
       ${second.length ? `<div class="reveal-second">${second.map(id => av(id, 'av--sq av--md')).join('')}<b>${second.join(' & ')}</b><span>🥈 £10 gift card</span></div>` : ''}
       ${fav ? `<p class="reveal-line">🎬 Film of the year: <b>${esc(fav.f.title)}</b> · ${one(fav.a)}★</p>` : ''}
-      ${awards.length ? `<ul class="reveal-awards">${awards.map(a => `<li><span>${a.ico}</span><b>${a.label}</b> ${a.who ? a.who : esc(a.film.title)}</li>`).join('')}</ul>` : ''}
       <button class="btn btn--white btn--block" id="revealClose">See the scores</button>
     </div></div>`;
   document.body.appendChild(el);
@@ -294,6 +232,24 @@ function revealScreen() {
 window.addEventListener('hashchange', () => { render(); scrollTo({ top: 0 }); });
 window.addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 20), { passive: true });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// Fresh start: every phone forgets its old family code, profile and settings once
+const RESET_ID = '2026-12-01';
+try {
+  if (localStorage.getItem('xmas-reset') !== RESET_ID) {
+    Object.keys(localStorage).filter(k => k.startsWith('xmas-')).forEach(k => localStorage.removeItem(k));
+    localStorage.setItem('xmas-reset', RESET_ID);
+    S.profile = null;
+  }
+} catch { /* storage blocked */ }
+
+// Invite link (…/?family=CODE) puts this phone on that family's scoreboard
+const linkCode = new URLSearchParams(location.search).get('family')?.trim().toLowerCase();
+if (linkCode && linkCode.length >= 12) {
+  setPref('family', linkCode);
+  history.replaceState(null, '', location.pathname + location.hash);
+}
+const inviteLink = code => `${location.origin}${location.pathname}?family=${encodeURIComponent(code)}`;
 
 async function start() {
   if (store.mode === 'firebase') {
@@ -328,7 +284,7 @@ function familyCodeScreen() {
     try {
       await store.connect(code);
       if (!(await store.exists())) {
-        if (!(await confirmSheet({ title: 'New family?', body: 'Nobody is using this code yet. Start a new scoreboard with it?', confirm: 'Start' }))) return;
+        if (!(await confirmSheet({ title: 'New family?', body: `Nobody is using “${esc(code)}” yet. If someone in your family has already started, go back and check you’ve typed their code exactly – or ask them to send you the invite link from their menu. Otherwise, start a new scoreboard.`, confirm: 'Start a new scoreboard' }))) return;
         await store.create();
       }
       setPref('family', code);
@@ -442,14 +398,15 @@ function homePage() {
         <p class="hero-meta"><span class="match">${isGrownUp(hero, S.settings) ? '' : `Up to ${pts} pts each`}</span><span>${hero.year}</span>${certBadge(hero)}${runTag(hero)}<span class="hd">${hero.short ? 'SHORT' : typeNames(hero)}</span>${serviceChips(hero)}</p>
         <div class="hero-actions">
           <button class="btn btn--white" data-act="where" data-id="${hero.id}">${icon('play')} Where to watch</button>
-          <button class="btn btn--glass" data-act="watched" data-id="${hero.id}">${icon('check')} We watched it</button>
+          <button class="btn btn--glass" data-act="watched" data-id="${hero.id}">${icon('users')} Who’s watching?</button>
           <button class="btn btn--glass btn--icon" data-act="shuffle" aria-label="Pick another film">${icon('shuffle')}</button>
-          <button class="btn btn--glass" data-act="sofa">${icon('users')} Who’s on the sofa?</button>
         </div>
       </div>
       <div class="hero-poster">${poster(hero, 'poster--hero')}</div>
     </div>
   </section>
+
+  ${sofaBanner()}
 
   ${row('⚑ Can’t find these', missingFilms(), { sub: 'Flagged by the family. Open one and untick when it’s sorted.' })}
 
@@ -459,24 +416,18 @@ function homePage() {
       ${board.map((r, i) => `<a class="score-tile ${top.includes(r.id) ? 'is-top' : ''}" href="#/scores" style="--c:${profileById(r.id).color}">
         <span class="st-rank">${i + 1}</span>${av(r.id, 'av--sq av--lg')}
         <span class="st-name">${r.id}${top.includes(r.id) ? ' 👑' : ''}</span>${prizeBadge(placeOf(board, r.total))}
-        <span class="st-pts"><b>${r.total}</b> pts</span></a>`).join('')}
+        <span class="st-pts"><b>${r.total}</b> pts</span>${currentlyWatching(r.id)?.live ? '<span class="st-watching">📺 Watching now</span>' : ''}</a>`).join('')}
     </div>
   </section>
 
-  ${marquee()}
-
   ${row('Watched by the family', recent, { sub: `${recent.length}` })}
-  ${row('Family’s top rated', films.filter(f => reviewsOf(f.id).length).sort((a, b) => avgStars(b.id) - avgStars(a.id)), { sub: '★ from your reviews' })}
+  ${row('Family’s top rated', films.filter(f => reviewsOf(f.id).length).sort((a, b) => avgStars(b.id) - avgStars(a.id)), { sub: '★ from your ratings' })}
   ${row('Top picks for tonight', picks.slice(1, 16))}
   ${row('On Netflix', by(f => servicesFor(f).includes('netflix')), { sub: 'Included with your subscription' })}
   ${row('On Prime Video', by(f => servicesFor(f).includes('prime')), { sub: 'Included with your subscription' })}
   ${row('On Disney+', by(f => servicesFor(f).includes('disney')), { sub: 'Included with your subscription' })}
   ${row('Old-time classics', by(f => f.year < POINTS.classicBefore && !f.short), { sub: `+${POINTS.classic} bonus points each` })}
-  ${row('Family favourites', by(f => f.types.includes('F') && !f.short && f.year >= 1970))}
   ${row('Animated', by(f => f.types.includes('A')))}
-  ${row('Make us laugh', by(f => f.types.includes('M') && f.year >= 1970))}
-  ${row('Cosy romance', by(f => f.types.includes('R')))}
-  ${row('Something different', by(f => f.types.includes('X') && !isGrownUp(f, S.settings)))}
   ${isParent() ? row('Grown-ups only', by(f => isGrownUp(f, S.settings)), { sub: 'Only Mum and Dad can see these' }) : ''}
   ${row('Quick watch: shorts', by(f => f.short), { sub: `${POINTS.short} pts each` })}
   <p class="credit">Film posters from <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>. This app uses the TMDB API but is not endorsed or certified by TMDB.</p>`;
@@ -534,8 +485,6 @@ function scoresPage() {
 
     ${christmasIsOver() && top.length ? `<button class="btn btn--ghost btn--block" data-act="reveal">🎉 Replay the Christmas reveal</button>` : ''}
 
-    ${awardsBlock()}
-
     <h2 class="row-title" style="margin-top:32px">Watch history</h2>
     ${history.length ? `<ul class="history">${history.map(w => {
       const f = LIBRARY.get(w.filmId);
@@ -548,43 +497,51 @@ function scoresPage() {
   </div>`;
 }
 
-// ───────── Film sheet: reviews + who watched it ─────────
-function filmSheet(filmId) {
+// ───────── Film sheet: who's watching + star ratings ─────────
+function filmSheet(filmId, { viewers: carried = null } = {}) {
   const f = LIBRARY.get(filmId);
   if (!vis(f)) return;
   const grown = isGrownUp(f, S.settings);
   const allowed = grown ? ['Dad', 'Mum'] : PROFILE_IDS;
-  const sofa = pref('sofa', null);
-  const fromSofa = sofa?.filmId === filmId && Date.now() - (sofa.at || 0) < 12 * 3600 * 1000 ? sofa.viewers.filter(p => allowed.includes(p)) : null;
-  const sel = new Set(fromSofa?.length ? fromSofa : allowed.includes(S.profile) ? [S.profile] : []); // the sofa crowd, or just you
+  // Each person can only watch a film once
+  const canWatch = () => allowed.filter(p => !watchedBy(filmId).includes(p));
+  const liveNow = () => (sofaNow()?.filmId === filmId ? sofaNow() : null);
+  const start = (liveNow()?.viewers || carried || []).filter(p => canWatch().includes(p));
+  const sel = new Set(start.length ? start : canWatch().includes(S.profile) ? [S.profile] : []);
   const key = `${filmId}__${S.profile}`;
-  let myStars = S.data.reviews?.[key]?.stars || 0;
-  let myText = S.data.reviews?.[key]?.text || '';
   const s = openSheet('', { label: f.title, wide: true });
   const draw = () => {
+    for (const p of [...sel]) if (!canWatch().includes(p)) sel.delete(p);
     const { pts, base, classic, together, pair } = pointsFor(f, [...sel], S.settings);
     const who = watchedBy(filmId);
     const iWatched = who.includes(S.profile);
-    const reviews = reviewsOf(filmId);
-    const others = reviews.filter(r => r.person !== S.profile);
+    const myStars = S.data.reviews?.[key]?.stars || 0;
+    const ratings = reviewsOf(filmId);
+    const open = canWatch();
+    const live = liveNow();
     const sum = `${base}${classic ? ` + ${classic} classic bonus` : ''}${together ? ' × 2 all four together' : pair ? ' × 1½ watching together' : ''}`;
 
-    const logBlock = `
-      <p class="label">${iWatched ? 'Watched it again?' : 'Who watched it?'}</p>
-      ${fromSofa?.length && !iWatched ? `<p class="muted small sofa-note">${icon('users')} Ticked from Who’s on the sofa. Change it if someone wandered off.</p>` : ''}
-      <div class="who-toggles">${PROFILES.map(p => `
-        <button class="who-toggle" data-v="${p.id}" aria-pressed="${sel.has(p.id)}" ${allowed.includes(p.id) ? '' : 'disabled'} style="--c:${p.color}">
-          <span class="av av--sq av--md" style="--c:${p.color}">${p.emoji}</span><span>${p.id}</span><span class="tick">${icon('check')}</span></button>`).join('')}</div>
-      <div class="bonus ${together ? 'is-family' : ''}">${sel.size ? `${together ? '👪 ' : pair ? '👫 ' : ''}<b>${pts} points each</b><span class="bonus-sum">${sum !== String(pts) ? sum : ''}</span>` : 'Tick who watched it'}</div>
-      ${!together && !grown && sel.size ? `<p class="hint-line">${pair ? 'Tick all four for double points!' : 'Watch with someone for 1½ × points, or all four for double!'}</p>` : ''}
-      <button class="btn ${iWatched ? 'btn--ghost' : 'btn--accent'} btn--block" id="save" ${sel.size ? '' : 'disabled'}>${iWatched ? 'Log another watch' : 'Save'}</button>`;
-
-    const reviewBlock = iWatched ? `
+    const rateBlock = iWatched ? `
       <div class="review-box">
-        <p class="label">${S.data.reviews?.[key] ? 'Your review' : 'How was it? Leave a review'}</p>
+        <p class="label">${myStars ? 'Your rating' : 'How was it? Tap the stars'}</p>
         <div class="star-pick" role="radiogroup" aria-label="Your rating">${[1, 2, 3, 4, 5].map(i => `<button class="star ${i <= myStars ? 'on' : ''}" data-star="${i}" role="radio" aria-checked="${i === myStars}" aria-label="${i} star${i > 1 ? 's' : ''}">★</button>`).join('')}</div>
-        <textarea class="input textarea" id="rtext" maxlength="200" rows="2" placeholder="Say something about it (optional)">${esc(myText)}</textarea>
-        <button class="btn btn--accent btn--block" id="postReview" ${myStars ? '' : 'disabled'}>${S.data.reviews?.[key] ? 'Update review' : 'Post review'}</button>
+      </div>` : '';
+
+    const logBlock = open.length || live ? `
+      <p class="label">${live ? '🛋️ On the sofa now' : 'Who’s on the sofa?'}</p>
+      ${live ? `<p class="muted small sofa-note">${icon('users')} ${esc(live.by || 'Someone')} started it at ${clock(live.at)}. Tick anyone who joins – it shows on their phone too.</p>` : ''}
+      <div class="who-toggles">${PROFILES.map(p => {
+        const seen = who.includes(p.id);
+        return `<button class="who-toggle ${seen ? 'is-seen' : ''}" data-v="${p.id}" aria-pressed="${sel.has(p.id)}" ${open.includes(p.id) ? '' : 'disabled'} style="--c:${p.color}">
+          <span class="av av--sq av--md" style="--c:${p.color}">${p.emoji}</span><span>${p.id}</span>${seen ? '<span class="seen-tag">Seen it</span>' : ''}<span class="tick">${icon('check')}</span></button>`;
+      }).join('')}</div>
+      <div class="bonus ${together ? 'is-family' : ''}">${sel.size ? `${together ? '👪 ' : pair ? '👫 ' : ''}<b>${pts} points each</b><span class="bonus-sum">${sum !== String(pts) ? sum : ''}</span>` : 'Tick who’s watching'}</div>
+      <div class="btn-stack">
+        ${live ? `
+        <button class="btn btn--accent btn--block" id="save" ${sel.size ? '' : 'disabled'}>${icon('check')} We’ve finished – add the points</button>
+        <button class="btn btn--ghost btn--block" id="stopSofa">We stopped watching</button>` : `
+        <button class="btn btn--accent btn--block" id="startSofa" ${sel.size ? '' : 'disabled'}>${icon('play')} We’re watching it now</button>
+        <button class="btn btn--ghost btn--block" id="save" ${sel.size ? '' : 'disabled'}>${icon('check')} We’ve already watched it – add the points</button>`}
       </div>` : '';
 
     s.set(`
@@ -593,47 +550,62 @@ function filmSheet(filmId) {
         <div class="fs-info">
           <h2 class="sheet-title">${esc(f.title)}</h2>
           <p class="hero-meta"><span>${f.year}</span>${certBadge(f)}${runTag(f)}<span class="hd">${f.short ? 'SHORT' : typeNames(f)}</span>${classic ? `<span class="hd hd--gold">Classic +${classic}</span>` : ''}</p>
-          ${reviews.length ? `<p class="avg">${stars(avgStars(filmId))} <span>${(Math.round(avgStars(filmId) * 10) / 10).toFixed(1)} · ${reviews.length} review${reviews.length > 1 ? 's' : ''}</span></p>` : ''}
+          ${ratings.length ? `<p class="avg">${stars(avgStars(filmId))} <span>${(Math.round(avgStars(filmId) * 10) / 10).toFixed(1)}</span></p>` : ''}
           ${who.length ? `<p class="seen-by">${icon('check')} Watched by ${who.join(', ')}</p>` : ''}
         </div>
       </div>
+      ${rateBlock}
       ${whereToWatch(f)}
-      ${iWatched ? reviewBlock : logBlock}
-      ${(iWatched ? reviews.filter(r => r.person !== S.profile) : reviews).length ? `
-        <p class="label">Family reviews</p>
-        <ul class="reviews">${(iWatched ? others : reviews).map(r => `<li>${av(r.person, 'av--sq av--md')}
-          <div><p class="rv-head"><b>${r.person}</b> ${stars(r.stars, 'stars--sm')}</p>${r.text ? `<p class="rv-text">${esc(r.text)}</p>` : ''}</div></li>`).join('')}</ul>` : ''}
-      ${iWatched ? logBlock : ''}
+      ${logBlock}
+      ${ratings.filter(r => r.person !== S.profile).length ? `
+        <p class="label">Family ratings</p>
+        <ul class="ratings">${ratings.filter(r => r.person !== S.profile).map(r => `<li>${av(r.person, 'av--sq')}<b>${r.person}</b>${stars(r.stars, 'stars--sm')}</li>`).join('')}</ul>` : ''}
       <label class="switch-row"><span><strong>Can’t find this film</strong><span class="muted small">${isMissing(filmId) ? `Flagged by ${esc(S.settings.missing[filmId].by || 'someone')}. Untick when it’s sorted.` : 'Flags it at the top of Home'}</span></span><input type="checkbox" class="switch" id="missing" ${isMissing(filmId) ? 'checked' : ''}></label>
       ${isParent() ? `<label class="switch-row"><span><strong>Grown-up film</strong><span class="muted small">Hidden from Rosie and Meredith</span></span><input type="checkbox" class="switch" id="grown" ${grown ? 'checked' : ''}></label>` : ''}
     `);
-    const ta = $('#rtext', s.el);
-    if (ta) ta.addEventListener('input', () => { myText = ta.value; });
   };
   s.el.addEventListener('click', async e => {
     const st = e.target.closest('[data-star]');
-    if (st) { myStars = Number(st.dataset.star); haptic(); draw(); return; }
-    if (e.target.closest('#postReview')) {
-      await store.put('reviews', key, { filmId, person: S.profile, stars: myStars, text: myText.trim().slice(0, 200), at: Date.now() });
-      toast(`⭐ Review posted – ${myStars} star${myStars > 1 ? 's' : ''}`);
-      s.close();
+    if (st) {
+      const n = Number(st.dataset.star);
+      haptic();
+      await store.put('reviews', key, { filmId, person: S.profile, stars: n, at: Date.now() });
+      draw();
+      toast(`⭐ ${n} star${n > 1 ? 's' : ''} – thanks!`);
       return;
     }
     const t = e.target.closest('[data-v]');
-    if (t && !t.disabled) { sel.has(t.dataset.v) ? sel.delete(t.dataset.v) : sel.add(t.dataset.v); haptic(); draw(); return; }
-    if (e.target.closest('#save')) {
+    if (t && !t.disabled) {
+      sel.has(t.dataset.v) ? sel.delete(t.dataset.v) : sel.add(t.dataset.v); haptic(); draw();
+      if (liveNow() && sel.size) store.updateSettings({ sofa: { viewers: PROFILE_IDS.filter(p => sel.has(p)) } });
+      return;
+    }
+    if (e.target.closest('#startSofa')) {
       const viewers = PROFILE_IDS.filter(p => sel.has(p));
-      const firstTime = !watchedBy(filmId).includes(S.profile);
+      await store.updateSettings({ sofa: { filmId, viewers, at: Date.now(), by: S.profile } });
+      s.close();
+      toast('🛋️ Enjoy the film! It’s on everyone’s Home screen – tap it when you’ve finished to add the points.', { ms: 6000 });
+      return;
+    }
+    if (e.target.closest('#stopSofa')) {
+      await store.updateSettings({ sofa: null });
+      s.close();
+      toast('No points added – pick something else!');
+      return;
+    }
+    if (e.target.closest('#save')) {
+      const viewers = PROFILE_IDS.filter(p => sel.has(p) && canWatch().includes(p));
+      if (!viewers.length) return;
       const { pts, together, pair } = pointsFor(f, viewers, S.settings);
-      if (pref('sofa', null)?.filmId === filmId) setPref('sofa', null);
+      if (sofaNow()?.filmId === filmId) await store.updateSettings({ sofa: null });
       const wid = `w${Date.now().toString(36)}`;
       await store.put('watches', wid, { filmId, viewers, date: todayStr(), createdBy: S.profile, createdAt: Date.now() });
       s.close();
       if (together) confetti();
       toast(together ? `👪 Watched together! +${pts} points each` : pair ? `👫 Watched together! +${pts} points each` : `+${pts} points 🎉`,
         { action: 'Undo', ms: 8000, onAction: async () => { await store.del('watches', wid); closeAllSheets(); toast('Undone – points taken off'); } });
-      // Straight on to the review
-      if (firstTime && viewers.includes(S.profile)) setTimeout(() => filmSheet(filmId), 450);
+      // Straight on to the star rating
+      if (viewers.includes(S.profile)) setTimeout(() => filmSheet(filmId), 450);
     }
   });
   s.el.addEventListener('change', async e => {
@@ -658,6 +630,8 @@ function menu() {
     <div class="menu-head">${av(S.profile, 'av--sq av--lg')}<h2 class="sheet-title">${me().id}</h2></div>
     <div class="menu-list">
       <button class="menu-item" data-m="switch">${icon('users')} Switch profile</button>
+      ${store.mode === 'firebase' ? `<button class="menu-item" data-m="invite">${icon('cloud')} <span>Invite the family<small class="menu-sub">Family code: <b>${esc(pref('family', ''))}</b></small></span></button>
+      <button class="menu-item" data-m="family">${icon('settings')} Change family code</button>` : ''}
       ${isParent() ? `<button class="menu-item" data-m="pin">${icon('lock')} Change my PIN</button>
       <button class="menu-item" data-m="reset">${icon('undo')} Start again for next Christmas</button>` : ''}
     </div>`, { label: 'Menu' });
@@ -665,6 +639,17 @@ function menu() {
     const m = e.target.closest('[data-m]')?.dataset.m;
     if (m === 'switch') { s.close(); S.profile = null; setPref('profile', null); $('#app').innerHTML = ''; render(); }
     if (m === 'pin') { s.close(); pinSheet(S.profile, true); }
+    if (m === 'invite') {
+      const url = inviteLink(pref('family', ''));
+      const text = 'Join our XmasMovies scoreboard – open this link on your phone:';
+      try {
+        if (navigator.share) await navigator.share({ title: 'XmasMovies', text, url });
+        else { await navigator.clipboard.writeText(url); toast('Invite link copied – send it to the family'); }
+      } catch { /* share cancelled */ }
+    }
+    if (m === 'family' && await confirmSheet({ title: 'Change family code?', body: 'Only do this if this phone is showing different scores from everyone else. Ask someone whose scores are right to send you the invite link from their menu instead – that’s the easiest way.', confirm: 'Change code' })) {
+      setPref('family', null); setPref('profile', null); location.reload();
+    }
     if (m === 'reset' && await confirmSheet({ title: 'Start again?', body: 'This clears all the watched films and points for everyone.', confirm: 'Clear everything', danger: true })) {
       await store.clear(['watches']);
       closeAllSheets();
@@ -687,7 +672,14 @@ document.addEventListener('click', async e => {
   if (act === 'film' || act === 'watched') filmSheet(id);
   if (act === 'where') { filmSheet(id); setTimeout(() => document.querySelector('.sheet #where')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 350); }
   if (act === 'shuffle') { S.shuffle++; render(); }
-  if (act === 'sofa') sofaSheet();
+  if (act === 'joinSofa') {
+    const so = sofaNow();
+    if (!so || so.viewers.includes(S.profile)) return;
+    if (watchedBy(so.filmId).includes(S.profile)) return toast('You’ve already watched this one – no extra points');
+    if (isGrownUp(LIBRARY.get(so.filmId), S.settings) && !isParent()) return filmSheet(so.filmId);
+    await store.updateSettings({ sofa: { viewers: PROFILE_IDS.filter(p => p === S.profile || so.viewers.includes(p)) } });
+    haptic(); toast(`📺 You’re watching ${esc(LIBRARY.get(so.filmId).title)} 🍿`);
+  }
   if (act === 'reveal') revealScreen();
   if (act === 'del' && await confirmSheet({ title: isParent() ? 'Delete this?' : 'Undo this?', body: 'The points for it will be taken away.', confirm: isParent() ? 'Delete' : 'Undo', danger: true })) {
     await store.del('watches', id);
