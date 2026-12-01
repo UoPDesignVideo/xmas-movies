@@ -61,7 +61,7 @@ function whereToWatch(f) {
   const on = servicesFor(f);
   return `<section class="where" id="where">
     <p class="label">Where to watch</p>
-    <a class="svc svc--plex svc--plex-top" href="https://app.plex.tv/" target="_blank" rel="noopener">${icon('play')}<span>Watch on Plex</span></a>
+    <a class="svc svc--plex svc--plex-top" href="https://app.plex.tv/desktop/#!/search?query=${encodeURIComponent(f.title)}" target="_blank" rel="noopener">${icon('play')}<span>Watch on Plex</span></a>
     ${on.length ? `<div class="svc-row">${on.map(k => `<a class="svc svc--${k}" href="${SERVICES[k].url(f.title)}" target="_blank" rel="noopener">${icon('play')}<span><small>Included with</small>${SERVICES[k].name}</span></a>`).join('')}</div>`
       : `<p class="muted small where-none">Not on Netflix, Prime Video or Disney+ at the moment.</p>`}
     <div class="svc-row svc-row--more">
