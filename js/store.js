@@ -1,7 +1,7 @@
 // Data layer: Firebase Firestore (shared, live) or localStorage (demo mode).
 import { firebaseConfig } from './config.js';
 
-export const COLS = ['films', 'watches', 'scores', 'advent', 'bingo', 'statuses', 'hall', 'reviews'];
+export const COLS = ['watches', 'reviews'];
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2';
 const emptyData = () => ({ settings: {}, ...Object.fromEntries(COLS.map(c => [c, {}])) });
 

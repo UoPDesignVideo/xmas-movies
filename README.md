@@ -15,6 +15,12 @@ Tap **How it works** at the top of the Home or Scores screen to see the rules:
 - 📺 **Where to watch:** each film shows whether it's on **Netflix, Prime Video or Disney+** in the UK, and the Home screen has a row for each service. Tapping a service opens its search for that film. If a film isn't on any of them, you'll see an option to rent it on Amazon if that's available, plus a link to all the other options.
 
 Streaming catalogues change. The list was checked on 30 Nov 2026. Ask Claude to refresh it if it drifts.
+- 🎟️ **Certificates and running times:** every film shows its UK certificate (U, PG, 12A, 12, 15, 18) and length, from TMDB.
+- 🔎 **Filters:** Search has quick filters for Not seen yet, On Netflix/Prime/Disney+, Under 90 min, U & PG only, and Animated / Family / Classic / Comedy / Romance / Shorts.
+- 🛋️ **Who's on the sofa?** On Home, tick who's watching and it picks a film none of you have seen (no grown-up films if Rosie or Meredith are watching).
+- 🎉 **Christmas Day reveal:** on Christmas Day the app shows a drumroll-and-confetti winner screen once on each phone. Replay it from Scores.
+- ↩️ **Undo:** after logging a film, tap Undo on the message. Whoever logged a film can also undo it from Watch history for 10 minutes. Mum and Dad can delete anything.
+- ⚑ **Can't find this film:** tick it on any film and it's flagged at the top of Home.
 - 🔒 **Grown-up films:** these are hidden from Rosie and Meredith. Mum and Dad have a PIN, and they can tag or untag any film.
 
 ## Put it online (GitHub Pages)
@@ -32,7 +38,7 @@ To share scores live between phones, connect a free Firebase database:
 
 1. At <https://console.firebase.google.com>, create a project.
 2. Go to **Build → Firestore Database → Create database** and choose London and production mode.
-3. On the **Rules** tab, paste in the contents of `firestore.rules` (re-paste it if you set Firebase up before reviews were added) and click **Publish**.
+3. On the **Rules** tab, paste in the contents of `firestore.rules` (re-paste it if you set Firebase up before 1 December 2026; the app now only uses watches and reviews) and click **Publish**.
 4. Go to **Project settings**, then **Your apps**, then the **Web `</>`** button. Copy the values into `js/config.js` and upload that file to GitHub again.
 5. The app now asks for a **family code** the first time it's opened. Everyone types the same code.
 

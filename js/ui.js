@@ -128,38 +128,6 @@ export function confetti({ count = 120, colors = ['#C0304A', '#2F7A55', '#E2B04A
   tick();
 }
 
-// ───────── Snow ─────────
-let snowRaf = null;
-export function setSnow(on) {
-  let c = $('#snow');
-  if (!on || reduceMotion()) { if (c) c.remove(); cancelAnimationFrame(snowRaf); return; }
-  if (c) return;
-  c = document.createElement('canvas');
-  c.id = 'snow';
-  c.setAttribute('aria-hidden', 'true');
-  document.body.prepend(c);
-  const ctx = c.getContext('2d');
-  let W, H, dpr;
-  const size = () => { dpr = Math.min(devicePixelRatio || 1, 2); W = c.width = innerWidth * dpr; H = c.height = innerHeight * dpr; };
-  size();
-  addEventListener('resize', size);
-  const flakes = Array.from({ length: innerWidth < 600 ? 28 : 55 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.8 + 0.6, s: Math.random() * 0.25 + 0.12, d: Math.random() * 6.28 }));
-  const tick = () => {
-    if (!c.isConnected) return;
-    ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--snow').trim() || 'rgba(255,255,255,.7)';
-    for (const f of flakes) {
-      f.y += f.s / 1000 * 1.6; f.d += 0.01;
-      if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
-      ctx.beginPath();
-      ctx.arc((f.x + Math.sin(f.d) * 0.008) * W, f.y * H, f.r * dpr, 0, 6.3);
-      ctx.fill();
-    }
-    snowRaf = requestAnimationFrame(tick);
-  };
-  tick();
-}
-
 // ───────── Sound (tiny synth fanfare, no files) ─────────
 let actx;
 export function fanfare(big = false) {
@@ -195,22 +163,6 @@ export function drumroll(ms = 1200) {
     f.type = 'lowpass'; f.frequency.value = 900;
     src.buffer = buf; src.connect(f).connect(actx.destination); src.start();
   } catch { /* audio not available */ }
-}
-
-// ───────── Counter tick-up ─────────
-export function animateCounters(root = document) {
-  for (const el of $$('[data-count]', root)) {
-    const to = Number(el.dataset.count);
-    const from = Number(el.dataset.from ?? 0);
-    if (reduceMotion() || from === to) { el.textContent = to; continue; }
-    const start = performance.now(), dur = 700;
-    const step = now => {
-      const k = Math.min(1, (now - start) / dur);
-      el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
-      if (k < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }
 }
 
 // ───────── Icons (inline, stroke-based) ─────────

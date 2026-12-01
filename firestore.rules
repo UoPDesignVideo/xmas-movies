@@ -9,7 +9,7 @@ service cloud.firestore {
 
       match /{col}/{docId} {
         allow read, write: if familyCode.size() >= 12
-          && col in ['films', 'watches', 'scores', 'advent', 'bingo', 'statuses', 'hall', 'reviews'];
+          && col in ['watches', 'reviews'];
       }
     }
   }

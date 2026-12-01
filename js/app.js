@@ -2,14 +2,15 @@ import { createStore } from './store.js';
 import { TYPES } from './films.js';
 import { POSTERS } from './posters.js';
 import { WATCH } from './watch.js';
+import { META } from './meta.js';
 import {
   PROFILES, PROFILE_IDS, profileById, POINTS, todayStr, daysUntilChristmas, christmasIsOver, prettyDate,
   LIBRARY, isGrownUp, canSee, pointsFor, sortedWatches, scoreboard, leaders,
 } from './logic.js';
-import { esc, $, $$, openSheet, closeAllSheets, toast, confirmSheet, confetti, icon, pref, setPref, haptic, sha256 } from './ui.js';
+import { esc, $, $$, openSheet, closeAllSheets, toast, confirmSheet, confetti, fanfare, drumroll, icon, pref, setPref, haptic, sha256 } from './ui.js';
 
 const store = createStore();
-const S = { data: null, settings: { grownUp: {}, pins: {} }, profile: pref('profile', null), q: '', shuffle: 0 };
+const S = { data: null, settings: { grownUp: {}, pins: {} }, profile: pref('profile', null), q: '', shuffle: 0, f: { unseen: false, ours: false, quick: false, kids: false, type: '' } };
 
 // ?today=2025-12-10 pretends it's that date (for testing)
 const qp = new URLSearchParams(location.search);
@@ -43,8 +44,14 @@ const rulesPanel = () => `<details class="rules" ${S.rulesOpen ? 'open' : ''}>
     <div class="rule rule--prize"><span class="rule-ico">🏆</span><b>Win £20!</b><span><strong>1st:</strong> £20 gift card, the Golden Remote and picks the Boxing Day film · <strong>2nd:</strong> £10 gift card</span></div>
   </div>
 </details>`;
-const rulesLine = () => `🎬 Film ${POINTS.feature} pts · 🎞️ Short ${POINTS.short} · 🎩 Before ${POINTS.classicBefore} +${POINTS.classic} bonus · 👪 All four together = double · 👫 Two or three = 1½ ×`;
-const PRIZE = 'the Golden Remote 🏆 and a £20 gift card 🎁';
+// UK certificate and running time (from TMDB)
+const certOf = f => META[f.id]?.c || '';
+const runOf = f => META[f.id]?.run || 0;
+const fmtRun = m => !m ? '' : m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
+const certBadge = f => certOf(f) ? `<span class="cert cert--${certOf(f)}" title="UK certificate">${certOf(f)}</span>` : '';
+const runTag = f => runOf(f) ? `<span>${fmtRun(runOf(f))}</span>` : '';
+const UNDO_MS = 10 * 60 * 1000; // you can undo your own log for 10 minutes
+const canDelete = w => isParent() || (w.createdBy === S.profile && Date.now() - (w.createdAt || 0) < UNDO_MS);
 // Place by points (people on the same points share a place)
 const placeOf = (board, total) => total > 0 ? 1 + new Set(board.filter(r => r.total > total).map(r => r.total)).size : 0;
 const prizeBadge = place => place === 1 ? '<span class="prize-tag prize-tag--1">🥇 £20</span>' : place === 2 ? '<span class="prize-tag prize-tag--2">🥈 £10</span>' : '';
@@ -168,6 +175,117 @@ function awardsBlock() {
     : `<p class="empty">Awards appear once two of you have reviewed a few films: harshest critic, soft touch, most divisive and the lump of coal.</p>`}`;
 }
 
+// ───────── Search filters ─────────
+const FILTERS = [['unseen', 'Not seen yet'], ['ours', 'On Netflix, Prime or Disney+'], ['quick', 'Under 90 min'], ['kids', 'U & PG only']];
+const TYPE_FILTERS = [['A', 'Animated'], ['F', 'Family'], ['C', 'Classic'], ['M', 'Comedy'], ['R', 'Romance'], ['S', 'Shorts']];
+function filterChips() {
+  return FILTERS.map(([k, l]) => `<button class="fchip" data-f="${k}" aria-pressed="${!!S.f[k]}">${l}</button>`).join('')
+    + '<span class="fsep" aria-hidden="true"></span>'
+    + TYPE_FILTERS.map(([k, l]) => `<button class="fchip" data-ft="${k}" aria-pressed="${S.f.type === k}">${l}</button>`).join('');
+}
+function updateSearch() { $('#filters').innerHTML = filterChips(); $('#results').innerHTML = searchResults(); }
+
+// ───────── Who's on the sofa? ─────────
+function sofaSheet() {
+  const sel = new Set([S.profile]);
+  const opt = { quick: false, ours: false };
+  let pick = null;
+  const s = openSheet('', { label: 'Who’s on the sofa?' });
+  const pool = () => {
+    const kids = [...sel].some(p => !profileById(p).parent);
+    return [...LIBRARY.values()].filter(f => !(kids && isGrownUp(f, S.settings)) && !isMissing(f.id)
+      && !watchedBy(f.id).some(v => sel.has(v))
+      && (!opt.quick || (runOf(f) && runOf(f) <= 90)) && (!opt.ours || servicesFor(f).length));
+  };
+  const draw = () => {
+    const n = sel.size ? pool().length : 0;
+    s.set(`<h2 class="sheet-title">Who’s on the sofa?</h2>
+      <p class="label">Who’s watching</p>
+      <div class="who-toggles">${PROFILES.map(p => `
+        <button class="who-toggle" data-v="${p.id}" aria-pressed="${sel.has(p.id)}" style="--c:${p.color}">
+          <span class="av av--sq av--md" style="--c:${p.color}">${p.emoji}</span><span>${p.id}</span><span class="tick">${icon('check')}</span></button>`).join('')}</div>
+      <div class="filters filters--sheet">
+        <button class="fchip" data-o="quick" aria-pressed="${opt.quick}">Under 90 min</button>
+        <button class="fchip" data-o="ours" aria-pressed="${opt.ours}">On Netflix, Prime or Disney+</button>
+      </div>
+      <p class="muted small">${sel.size ? `${n} film${n === 1 ? '' : 's'} none of you have seen${[...sel].some(p => !profileById(p).parent) ? ', no grown-up films' : ''}` : 'Tick who’s watching'}</p>
+      ${pick ? `<div class="sofa-pick" style="--h:${hash(pick.title + pick.year) % 360}">
+        ${poster(pick, 'poster--sheet')}
+        <div class="fs-info">
+          <p class="kicker">Tonight you’re watching</p>
+          <h3 class="sheet-title">${esc(pick.title)}</h3>
+          <p class="hero-meta"><span>${pick.year}</span>${certBadge(pick)}${runTag(pick)}${serviceChips(pick)}</p>
+          <button class="btn btn--white" data-open="${pick.id}">${icon('play')} Open film</button>
+        </div></div>` : ''}
+      <button class="btn btn--accent btn--block" id="sofaGo" ${n ? '' : 'disabled'}>${icon('shuffle')} ${pick ? 'Pick again' : 'Pick a film'}</button>`);
+  };
+  s.el.addEventListener('click', e => {
+    const v = e.target.closest('[data-v]');
+    if (v) { sel.has(v.dataset.v) ? sel.delete(v.dataset.v) : sel.add(v.dataset.v); pick = null; haptic(); draw(); return; }
+    const o = e.target.closest('[data-o]');
+    if (o) { opt[o.dataset.o] = !opt[o.dataset.o]; pick = null; draw(); return; }
+    if (e.target.closest('#sofaGo')) {
+      const p = pool().filter(f => f !== pick);
+      if (p.length) { pick = p[Math.floor(Math.random() * p.length)]; haptic(); draw(); }
+      return;
+    }
+    const op = e.target.closest('[data-open]');
+    if (op) { s.close(); setTimeout(() => filmSheet(op.dataset.open), 250); }
+  });
+  draw();
+}
+
+// ───────── Christmas Day reveal ─────────
+const seasonYear = () => { const [y, m] = todayStr().split('-').map(Number); return m === 1 ? y - 1 : y; };
+function maybeReveal() {
+  if (!christmasIsOver() || S.revealShown) return;
+  const key = `reveal-${seasonYear()}-${S.profile}`;
+  if (pref(key, false)) return;
+  const board = scoreboard(S.data, S.settings);
+  if (!leaders(board).length) return;
+  S.revealShown = true;
+  setPref(key, true);
+  setTimeout(revealScreen, 600);
+}
+function revealScreen() {
+  const board = scoreboard(S.data, S.settings);
+  const first = board.filter(r => placeOf(board, r.total) === 1).map(r => r.id);
+  const second = board.filter(r => placeOf(board, r.total) === 2).map(r => r.id);
+  const fav = rated()[0];
+  const awards = awardList();
+  const el = document.createElement('div');
+  el.className = 'reveal';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', 'Christmas Day results');
+  el.innerHTML = `<div class="reveal-inner">
+    <div class="reveal-art">${remoteSVG()}</div>
+    <p class="kicker">Merry Christmas!</p>
+    <h1 class="reveal-title">And the Golden Remote goes to…</h1>
+    <button class="btn btn--accent reveal-go" id="revealGo">🥁 Reveal the winner</button>
+    <div class="reveal-results" hidden>
+      <div class="reveal-first">${first.map(id => av(id, 'av--sq av--lg')).join('')}<b>${first.join(' & ')}</b>
+        <span>🥇 ${board.find(r => r.id === first[0])?.total || 0} points · £20 gift card, the Golden Remote and picks the Boxing Day film</span></div>
+      ${second.length ? `<div class="reveal-second">${second.map(id => av(id, 'av--sq av--md')).join('')}<b>${second.join(' & ')}</b><span>🥈 £10 gift card</span></div>` : ''}
+      ${fav ? `<p class="reveal-line">🎬 Film of the year: <b>${esc(fav.f.title)}</b> · ${one(fav.a)}★</p>` : ''}
+      ${awards.length ? `<ul class="reveal-awards">${awards.map(a => `<li><span>${a.ico}</span><b>${a.label}</b> ${a.who ? a.who : esc(a.film.title)}</li>`).join('')}</ul>` : ''}
+      <button class="btn btn--white btn--block" id="revealClose">See the scores</button>
+    </div></div>`;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('show'));
+  const close = () => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); location.hash = '#/scores'; };
+  el.addEventListener('click', e => {
+    if (e.target.closest('#revealGo')) {
+      e.target.closest('#revealGo').disabled = true;
+      drumroll(1600);
+      setTimeout(() => { $('.reveal-go', el).remove(); $('.reveal-results', el).hidden = false; el.classList.add('done'); fanfare(true); confetti({ count: 220 }); }, 1700);
+    }
+    if (e.target.closest('#revealClose')) close();
+  });
+  el.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  $('#revealGo', el).focus();
+}
+
 // ───────── Start ─────────
 window.addEventListener('hashchange', () => { render(); scrollTo({ top: 0 }); });
 window.addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 20), { passive: true });
@@ -271,6 +389,7 @@ const ROUTES = [['home', 'Home', 'home'], ['search', 'Search', 'search'], ['scor
 function render() {
   if (!S.data) return;
   if (!me()) return whoScreen();
+  maybeReveal();
   if (document.activeElement?.id === 'q') return; // don't interrupt typing
   const route = ROUTES.some(r => `#/${r[0]}` === location.hash) ? location.hash.slice(2) : 'home';
   if (!$('#view')) {
@@ -316,11 +435,12 @@ function homePage() {
       <div class="hero-copy">
         <p class="hero-kicker"><span class="pill">Tonight’s pick</span> ${days > 0 ? `${days} ${days === 1 ? 'sleep' : 'sleeps'} till Christmas` : 'Merry Christmas! 🎄'}</p>
         <h1 class="hero-title">${esc(hero.title)}</h1>
-        <p class="hero-meta"><span class="match">${isGrownUp(hero, S.settings) ? '' : `Up to ${pts} pts each`}</span><span>${hero.year}</span><span class="hd">${hero.short ? 'SHORT' : typeNames(hero)}</span>${serviceChips(hero)}</p>
+        <p class="hero-meta"><span class="match">${isGrownUp(hero, S.settings) ? '' : `Up to ${pts} pts each`}</span><span>${hero.year}</span>${certBadge(hero)}${runTag(hero)}<span class="hd">${hero.short ? 'SHORT' : typeNames(hero)}</span>${serviceChips(hero)}</p>
         <div class="hero-actions">
           <button class="btn btn--white" data-act="where" data-id="${hero.id}">${icon('play')} Where to watch</button>
           <button class="btn btn--glass" data-act="watched" data-id="${hero.id}">${icon('check')} We watched it</button>
           <button class="btn btn--glass btn--icon" data-act="shuffle" aria-label="Pick another film">${icon('shuffle')}</button>
+          <button class="btn btn--glass" data-act="sofa">${icon('users')} Who’s on the sofa?</button>
         </div>
       </div>
       <div class="hero-poster">${poster(hero, 'poster--hero')}</div>
@@ -363,13 +483,22 @@ function searchPage() {
   return `<div class="page">
     <label class="search">${icon('search')}<span class="sr-only">Search</span>
       <input type="search" id="q" class="input" placeholder="Search Christmas films" value="${esc(S.q)}" autocomplete="off"></label>
+    <div class="filters" id="filters">${filterChips()}</div>
+    <p class="muted small" id="count"></p>
     <div class="grid" id="results">${searchResults()}</div></div>`;
 }
 function searchResults() {
   const q = S.q.trim().toLowerCase();
+  const F = S.f;
   const list = visibleFilms().filter(f => !q || `${f.title} ${f.year}`.toLowerCase().includes(q))
+    .filter(f => (!F.unseen || !watchedBy(f.id).includes(S.profile))
+      && (!F.ours || servicesFor(f).length)
+      && (!F.quick || (runOf(f) && runOf(f) <= 90))
+      && (!F.kids || ['U', 'PG'].includes(certOf(f)))
+      && (!F.type || (F.type === 'S' ? f.short : f.types.includes(F.type))))
     .sort((a, b) => a.title.replace(/^(the|a) /i, '').localeCompare(b.title.replace(/^(the|a) /i, '')));
-  return list.length ? list.map(tile).join('') : `<p class="empty">No films found for “${esc(S.q)}”.</p>`;
+  queueMicrotask(() => { const c = $('#count'); if (c) c.textContent = `${list.length} film${list.length === 1 ? '' : 's'}`; });
+  return list.length ? list.map(tile).join('') : `<p class="empty">No films match${S.q ? ` “${esc(S.q)}”` : ''}. Try turning off a filter.</p>`;
 }
 
 // ───────── Scores ─────────
@@ -399,6 +528,8 @@ function scoresPage() {
         <span class="br-pts">${r.total}<small>pts</small></span>
       </li>`).join('')}</ol>
 
+    ${christmasIsOver() && top.length ? `<button class="btn btn--ghost btn--block" data-act="reveal">🎉 Replay the Christmas reveal</button>` : ''}
+
     ${awardsBlock()}
 
     <h2 class="row-title" style="margin-top:32px">Watch history</h2>
@@ -408,7 +539,7 @@ function scoresPage() {
       return `<li>${poster(f, 'poster--mini')}
         <span class="h-main"><strong>${esc(f.title)}</strong><span class="muted small">${prettyDate(w.date)}${together ? ' · 👪 double points' : pair ? ' · 👫 1½ × points' : ''}</span></span>
         <span class="av-row">${w.viewers.map(v => av(v, 'av--xs')).join('')}</span>
-        ${isParent() ? `<button class="icon-btn" data-act="del" data-id="${w.id}" aria-label="Delete">${icon('trash')}</button>` : ''}</li>`;
+        ${canDelete(w) ? `<button class="icon-btn" data-act="del" data-id="${w.id}" aria-label="Delete">${icon(isParent() ? 'trash' : 'undo')}</button>` : ''}</li>`;
     }).join('')}</ul>` : `<p class="empty">Nothing watched yet. Pick a film from Home!</p>`}
   </div>`;
 }
@@ -454,7 +585,7 @@ function filmSheet(filmId) {
         ${poster(f, 'poster--sheet')}
         <div class="fs-info">
           <h2 class="sheet-title">${esc(f.title)}</h2>
-          <p class="hero-meta"><span>${f.year}</span><span class="hd">${f.short ? 'SHORT' : typeNames(f)}</span>${classic ? `<span class="hd hd--gold">Classic +${classic}</span>` : ''}</p>
+          <p class="hero-meta"><span>${f.year}</span>${certBadge(f)}${runTag(f)}<span class="hd">${f.short ? 'SHORT' : typeNames(f)}</span>${classic ? `<span class="hd hd--gold">Classic +${classic}</span>` : ''}</p>
           ${reviews.length ? `<p class="avg">${stars(avgStars(filmId))} <span>${(Math.round(avgStars(filmId) * 10) / 10).toFixed(1)} · ${reviews.length} review${reviews.length > 1 ? 's' : ''}</span></p>` : ''}
           ${who.length ? `<p class="seen-by">${icon('check')} Watched by ${who.join(', ')}</p>` : ''}
         </div>
@@ -487,10 +618,12 @@ function filmSheet(filmId) {
       const viewers = PROFILE_IDS.filter(p => sel.has(p));
       const firstTime = !watchedBy(filmId).includes(S.profile);
       const { pts, together, pair } = pointsFor(f, viewers, S.settings);
-      await store.put('watches', `w${Date.now().toString(36)}`, { filmId, viewers, date: todayStr(), createdBy: S.profile, createdAt: Date.now() });
+      const wid = `w${Date.now().toString(36)}`;
+      await store.put('watches', wid, { filmId, viewers, date: todayStr(), createdBy: S.profile, createdAt: Date.now() });
       s.close();
       if (together) confetti();
-      toast(together ? `👪 Watched together! +${pts} points each` : pair ? `👫 Watched together! +${pts} points each` : `+${pts} points 🎉`);
+      toast(together ? `👪 Watched together! +${pts} points each` : pair ? `👫 Watched together! +${pts} points each` : `+${pts} points 🎉`,
+        { action: 'Undo', ms: 8000, onAction: async () => { await store.del('watches', wid); closeAllSheets(); toast('Undone – points taken off'); } });
       // Straight on to the review
       if (firstTime && viewers.includes(S.profile)) setTimeout(() => filmSheet(filmId), 450);
     }
@@ -546,11 +679,19 @@ document.addEventListener('click', async e => {
   if (act === 'film' || act === 'watched') filmSheet(id);
   if (act === 'where') { filmSheet(id); setTimeout(() => document.querySelector('.sheet #where')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 350); }
   if (act === 'shuffle') { S.shuffle++; render(); }
-  if (act === 'del' && await confirmSheet({ title: 'Delete this?', body: 'The points for it will be taken away.', confirm: 'Delete', danger: true })) {
+  if (act === 'sofa') sofaSheet();
+  if (act === 'reveal') revealScreen();
+  if (act === 'del' && await confirmSheet({ title: isParent() ? 'Delete this?' : 'Undo this?', body: 'The points for it will be taken away.', confirm: isParent() ? 'Delete' : 'Undo', danger: true })) {
     await store.del('watches', id);
   }
 });
 document.addEventListener('toggle', e => { if (e.target.classList?.contains('rules')) S.rulesOpen = e.target.open; }, true);
+document.addEventListener('click', e => {
+  const f = e.target.closest('#filters [data-f]');
+  if (f) { S.f[f.dataset.f] = !S.f[f.dataset.f]; updateSearch(); return; }
+  const t = e.target.closest('#filters [data-ft]');
+  if (t) { S.f.type = S.f.type === t.dataset.ft ? '' : t.dataset.ft; updateSearch(); }
+});
 document.addEventListener('input', e => {
   if (e.target.id === 'q') { S.q = e.target.value; $('#results').innerHTML = searchResults(); }
 });

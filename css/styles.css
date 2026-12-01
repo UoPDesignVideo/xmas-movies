@@ -532,3 +532,49 @@ button.award { cursor: pointer; }
 .award-ico { grid-row: span 3; font-size: 30px; line-height: 1; }
 .award-who { font-family: var(--display); font-weight: 700; font-size: 18px; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .award-text { font-size: 13px; color: var(--ink-2); }
+
+/* ───────── UK certificates ───────── */
+.cert { display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding: 0 5px; border-radius: 5px; font-size: 12px; font-weight: 800; line-height: 1; color: #fff; }
+.cert--U { background: #1F9E46; }
+.cert--PG { background: #E7B51B; color: #2A2000; }
+.cert--12A, .cert--12 { background: #E3721C; }
+.cert--15 { background: #D23E86; }
+.cert--18 { background: #C8102E; }
+
+/* ───────── Search filters ───────── */
+.filters { display: flex; gap: 8px; overflow-x: auto; padding: 14px 0 4px; scrollbar-width: none; }
+.filters::-webkit-scrollbar { display: none; }
+.fchip { flex: none; min-height: 38px; padding: 0 14px; border-radius: var(--r-pill); border: 0; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .15s; }
+.fchip:hover { background: var(--surface-3); }
+.fchip[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.fsep { flex: none; width: 1px; margin: 6px 2px; background: var(--line-2); }
+#count { margin: 8px 0 0; }
+.filters--sheet { flex-wrap: wrap; overflow: visible; padding-top: 16px; }
+
+/* ───────── Who's on the sofa ───────── */
+.sofa-pick { display: flex; gap: 16px; align-items: flex-end; margin-top: 18px; padding: 16px; border-radius: var(--r-lg); background: radial-gradient(90% 120% at 0% 0%, hsl(var(--h) 80% 45% / .4), transparent 70%), var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.sofa-pick .sheet-title { padding-right: 0; font-size: 22px; }
+.sofa-pick .hero-meta { justify-content: flex-start; }
+.sofa-pick .btn { justify-self: start; }
+
+/* ───────── Christmas Day reveal ───────── */
+.reveal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; overflow-y: auto; padding: calc(24px + var(--safe-t)) var(--gutter) calc(24px + var(--safe-b));
+  background: radial-gradient(70% 60% at 50% 20%, rgba(245, 196, 81, .28), transparent 70%), rgba(11, 11, 16, .97); opacity: 0; transition: opacity .3s var(--ease); }
+.reveal.show { opacity: 1; }
+.reveal-inner { width: min(520px, 100%); display: grid; justify-items: center; gap: 14px; text-align: center; }
+.reveal-art { width: 110px; }
+.reveal.done .reveal-art { animation: reveal-pop .6s var(--spring); }
+@keyframes reveal-pop { from { transform: scale(.6) rotate(-8deg); } to { transform: none; } }
+.reveal-title { font-family: var(--display); font-weight: 800; font-size: clamp(28px, 6vw, 40px); line-height: 1.05; letter-spacing: -.02em; margin: 0; }
+.reveal-go { min-height: 54px; padding: 0 26px; font-size: 17px; }
+.reveal-results { display: grid; gap: 12px; width: 100%; }
+.reveal-first, .reveal-second { display: grid; justify-items: center; gap: 6px; padding: 18px; border-radius: var(--r-xl); background: var(--surface); box-shadow: inset 0 0 0 1px rgba(245, 196, 81, .35); }
+.reveal-first b { font-family: var(--display); font-weight: 900; font-size: clamp(34px, 8vw, 52px); line-height: 1; color: var(--gold); }
+.reveal-second b { font-family: var(--display); font-weight: 800; font-size: 24px; }
+.reveal-first span, .reveal-second span { color: var(--ink-2); font-size: 14px; }
+.reveal-line { margin: 4px 0 0; color: var(--ink-2); }
+.reveal-awards { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; text-align: left; }
+.reveal-awards li { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: var(--r-md); background: var(--surface); }
+.reveal-awards b { color: var(--gold); }
+@media (prefers-reduced-motion: reduce) { .reveal, .reveal.done .reveal-art { transition: none; animation: none; } }
+.hero-actions [data-act="sofa"] { grid-column: 1 / -1; }
