@@ -63,6 +63,7 @@ function whereToWatch(f) {
     <div class="svc-row svc-row--more">
       ${!on.includes('prime') && w.rent ? `<a class="svc svc--rent" href="${SERVICES.prime.url(f.title)}" target="_blank" rel="noopener">${icon('play')}<span><small>Rent or buy on</small>Amazon</span></a>` : ''}
       ${w.id ? `<a class="svc svc--more" href="https://www.themoviedb.org/movie/${w.id}/watch?locale=GB" target="_blank" rel="noopener">${icon('search')}<span><small>See</small>All options</span></a>` : ''}
+      <a class="svc svc--more" href="https://app.plex.tv/" target="_blank" rel="noopener">${icon('play')}<span><small>Go to</small>Plex</span></a>
     </div>
   </section>`;
 }
@@ -108,6 +109,60 @@ function row(title, films, { id = '', sub = '' } = {}) {
       <div class="row-arrows"><button class="arrow" data-scroll="-1" aria-label="Scroll left">${icon('back')}</button><button class="arrow" data-scroll="1" aria-label="Scroll right">${icon('chevron')}</button></div></div>
     <div class="row-track">${films.map(tile).join('')}</div>
   </section>`;
+}
+
+// ───────── Top of the bill + awards ─────────
+const one = n => (Math.round(n * 10) / 10).toFixed(1);
+const rated = () => visibleFilms().map(f => ({ f, a: avgStars(f.id), c: reviewsOf(f.id).length }))
+  .filter(x => x.c).sort((a, b) => b.a - a.a || b.c - a.c);
+function marquee() {
+  const R = rated(), t = R[0];
+  const head = `<div class="row-head"><h2 class="row-title">Top of the bill</h2><span class="row-sub">The family’s highest rated</span></div>`;
+  if (!t) return `<section class="row tob">${head}<div class="tob-card tob-card--empty"><p class="tob-empty"><span class="pill">Coming soon</span><span>Review a film after you watch it and the family’s favourite lands here.</span></p></div></section>`;
+  const img = POSTERS[t.f.id];
+  return `<section class="row tob">${head}
+    <div class="tob-card" style="--h:${hash(t.f.title + t.f.year) % 360}">
+      ${img ? `<img class="tob-bgimg" src="https://image.tmdb.org/t/p/w342${img}" alt="" aria-hidden="true" onerror="this.remove()">` : ''}
+      <button class="tob-main" data-act="film" data-id="${t.f.id}">
+        ${poster(t.f, 'poster--sheet')}
+        <span class="tob-copy">
+          <span class="pill">#1 in the family</span>
+          <span class="tob-title">${esc(t.f.title)}</span>
+          <span class="tob-score"><b>${one(t.a)}</b>${stars(t.a)}<span class="muted">${t.c} review${t.c > 1 ? 's' : ''}</span></span>
+          <span class="tob-meta">${t.f.year} · ${t.f.short ? 'Short' : typeNames(t.f)}</span>
+        </span>
+      </button>
+      ${R.length > 1 ? `<ol class="tob-list">${R.slice(1, 4).map((r, i) => `<li><button data-act="film" data-id="${r.f.id}">
+        <span class="tob-n" aria-hidden="true">${i + 2}</span>
+        <span><span class="tob-t">${esc(r.f.title)}</span><span class="tob-s">${stars(r.a, 'stars--sm')} ${one(r.a)}</span></span></button></li>`).join('')}</ol>` : ''}
+    </div></section>`;
+}
+function awardList() {
+  const revs = Object.values(S.data.reviews || {}).filter(r => vis(LIBRARY.get(r.filmId)) && PROFILE_IDS.includes(r.person));
+  const A = [];
+  const P = PROFILE_IDS.map(id => { const v = revs.filter(r => r.person === id).map(r => r.stars); return { id, n: v.length, m: v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0 }; }).filter(x => x.n);
+  if (P.length >= 2) {
+    const s = [...P].sort((a, b) => a.m - b.m), lo = s[0], hi = s[s.length - 1];
+    if (hi.m > lo.m) {
+      A.push({ ico: '🧐', label: 'Harshest critic', who: lo.id, text: `gives ${one(lo.m)}★ on average` });
+      A.push({ ico: '🧸', label: 'Soft touch', who: hi.id, text: `gives ${one(hi.m)}★ on average` });
+    }
+  }
+  const D = visibleFilms().map(f => { const v = reviewsOf(f.id).filter(r => PROFILE_IDS.includes(r.person)).sort((a, b) => a.stars - b.stars); return v.length < 2 ? null : { f, lo: v[0], hi: v[v.length - 1], gap: v[v.length - 1].stars - v[0].stars }; })
+    .filter(Boolean).sort((a, b) => b.gap - a.gap);
+  if (D.length && D[0].gap > 0) A.push({ ico: '⚔️', label: 'Most divisive', film: D[0].f, text: `${D[0].hi.person} ${D[0].hi.stars}★, ${D[0].lo.person} ${D[0].lo.stars}★` });
+  const R = rated();
+  if (R.length >= 3) { const b = R[R.length - 1]; A.push({ ico: '🪨', label: 'Lump of coal', film: b.f, text: `bottom of the pile on ${one(b.a)}★` }); }
+  return A;
+}
+function awardsBlock() {
+  const A = awardList();
+  return `<h2 class="row-title" style="margin-top:32px">Awards</h2>
+    ${A.length ? `<div class="awards">${A.map(a => `<${a.film ? `button data-act="film" data-id="${a.film.id}"` : 'div'} class="award">
+      <span class="award-ico" aria-hidden="true">${a.ico}</span><span class="kicker">${a.label}</span>
+      <span class="award-who">${a.who ? `${av(a.who, 'av--xs')} ${a.who}` : esc(a.film.title)}</span>
+      <span class="award-text">${esc(a.text)}</span></${a.film ? 'button' : 'div'}>`).join('')}</div>`
+    : `<p class="empty">Awards appear once two of you have reviewed a few films: harshest critic, soft touch, most divisive and the lump of coal.</p>`}`;
 }
 
 // ───────── Start ─────────
@@ -279,6 +334,8 @@ function homePage() {
     </div>
   </section>
 
+  ${marquee()}
+
   ${row('Watched by the family', recent, { sub: `${recent.length}` })}
   ${row('Family’s top rated', films.filter(f => reviewsOf(f.id).length).sort((a, b) => avgStars(b.id) - avgStars(a.id)), { sub: '★ from your reviews' })}
   ${row('Top picks for tonight', picks.slice(1, 16))}
@@ -336,6 +393,8 @@ function scoresPage() {
           <span class="muted small">${r.films} ${r.films === 1 ? 'film' : 'films'}</span></span>
         <span class="br-pts">${r.total}<small>pts</small></span>
       </li>`).join('')}</ol>
+
+    ${awardsBlock()}
 
     <h2 class="row-title" style="margin-top:32px">Watch history</h2>
     ${history.length ? `<ul class="history">${history.map(w => {

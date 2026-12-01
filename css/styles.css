@@ -497,3 +497,36 @@ body.scrolled .topbar { background: rgba(11, 11, 16, .92); backdrop-filter: blur
 .rules[open] .rules-toggle .ico { transform: rotate(-90deg); }
 .rules[open] .rules-track { margin-top: 12px; animation: fadeUp .25s var(--ease); }
 @media (max-width: 420px) { .rules-teaser { display: none; } }
+
+/* ───────── Top of the bill ───────── */
+.tob-card { position: relative; margin: 0 var(--gutter); border-radius: var(--r-xl); overflow: hidden; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  background: radial-gradient(120% 140% at 0% 0%, hsl(var(--h, 350) 75% 45% / .32), transparent 62%), var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.tob-bgimg { position: absolute; inset: -20%; width: 140%; height: 140%; object-fit: cover; filter: blur(48px) saturate(1.3); opacity: .32; pointer-events: none; }
+.tob-main { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: end; padding: 22px; background: none; border: 0; color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+.tob-main .poster { --w: clamp(96px, 13vw, 140px); transition: transform .3s var(--ease); }
+@media (hover: hover) { .tob-main:hover .poster { transform: scale(1.04); } .tob-list button:hover { background: rgba(255, 255, 255, .06); } }
+.tob-copy { display: grid; justify-items: start; gap: 8px; min-width: 0; }
+.tob-title { font-family: var(--display); font-weight: 800; font-size: clamp(24px, 3.6vw, 40px); line-height: 1.05; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.tob-score { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+.tob-score b { font-family: var(--display); font-weight: 800; font-size: 26px; color: var(--gold); line-height: 1; }
+.tob-meta { font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.tob-list { position: relative; list-style: none; margin: 0; padding: 14px 16px; display: grid; align-content: center; gap: 2px; border-left: 1px solid var(--line); background: rgba(11, 11, 16, .35); }
+.tob-list button { display: grid; grid-template-columns: 50px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; background: none; border: 0; color: var(--ink); text-align: left; padding: 8px 10px; font: inherit; cursor: pointer; border-radius: var(--r-md); min-height: 56px; }
+.tob-n { font-family: var(--display); font-weight: 900; font-size: 46px; line-height: 1; color: transparent; -webkit-text-stroke: 2px var(--ink-3); text-align: center; }
+.tob-t { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tob-s { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.tob-card--empty { grid-template-columns: minmax(0, 1fr); }
+.tob-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; padding: 22px; color: var(--ink-2); }
+@media (max-width: 700px) {
+  .tob-card { grid-template-columns: minmax(0, 1fr); }
+  .tob-main { padding: 16px; gap: 14px; }
+  .tob-list { border-left: 0; border-top: 1px solid var(--line); padding: 8px; }
+}
+
+/* ───────── Awards ───────── */
+.awards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 12px; }
+.award { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; align-items: center; padding: 14px 16px; border-radius: var(--r-lg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); text-align: left; font: inherit; border: 0; }
+button.award { cursor: pointer; }
+.award-ico { grid-row: span 3; font-size: 30px; line-height: 1; }
+.award-who { font-family: var(--display); font-weight: 700; font-size: 18px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.award-text { font-size: 13px; color: var(--ink-2); }
